@@ -1,83 +1,80 @@
 # Hiravo — Events, Queues & Background Processing
 
-> Phase 0 Architectural Contract: Queue topology, BullMQ worker configuration, event schemas, and retry/DLQ policies.
+> Phase 0/1 Architectural Contract: Queue topology, BullMQ worker configuration, outbox pattern, and idempotent delivery guarantees.
 
 ---
 
-## 1. Queue Architecture & Topology
+## 1. Asynchronous Architecture & Transactional Outbox
 
-Hiravo uses **BullMQ** on Redis 7 for asynchronous execution. Work is segregated into specialized queues to prevent long-running tasks from starving interactive jobs:
+Hiravo uses the **Transactional Outbox Pattern** to decouple database state transitions from asynchronous background processing. This guarantees zero dual-write inconsistencies.
 
-| Queue Name | Concurrency | Priority | Retry Policy | Dead Letter Queue | Workload |
-|---|---|---|---|---|---|
-| `critical` | 10 | High | 3 retries (exp backoff: 1s, 5s, 15s) | `critical-dlq` | Stage automations, user invite emails, offer notification |
-| `resumes` | 5 | Normal | 3 retries (exp backoff: 5s, 30s, 2m) | `resumes-dlq` | Resume text parsing, OCR, vector embedding generation |
-| `emails` | 10 | Normal | 5 retries (exp backoff: 10s, 1m, 5m) | `emails-dlq` | Outbound template rendering and delivery via provider port |
-| `reports` | 2 | Low | 2 retries (exp backoff: 30s, 2m) | `reports-dlq` | Large CSV exports, PDF offer contract generation |
-| `webhooks` | 10 | Normal | 5 retries (exp backoff: 10s, 1m, 10m)| `webhooks-dlq` | Outbound customer webhook deliveries with HMAC signature |
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Staff as Recruiter / System
+    participant API as NestJS Service
+    participant DB as PostgreSQL (Tx)
+    participant Relay as Outbox Relay Process
+    participant Redis as Redis 7 (BullMQ)
+    participant Worker as BullMQ Worker
+    participant Consumer as Domain Event Consumer
 
----
+    Staff->>API: Mutating Command (e.g. Move Stage)
+    API->>DB: BEGIN TRANSACTION
+    API->>DB: UPDATE application SET current_stage_id = ...
+    API->>DB: INSERT INTO outbox_events (id, tenant_id, event_name, payload, status='pending')
+    DB-->>API: COMMIT
+    API-->>Staff: 200 OK
 
-## 2. Event Catalogue & Outbox Payloads
+    Note over Relay,Redis: Outbox Polling & Relay Loop
+    Relay->>DB: SELECT * FROM outbox_events WHERE status='pending' ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 100
+    Relay->>Redis: Enqueue BullMQ Job (JobId = event.id, data = { tenantId, eventId, payload })
+    Relay->>DB: UPDATE outbox_events SET status='published', published_at=NOW()
 
-All domain events emitted through the transactional outbox conform to the cloud-events-inspired structure:
-
-```typescript
-export interface DomainEvent<T = unknown> {
-  id: string; // UUID v4 (unique event ID)
-  tenantId: string; // Tenant context
-  eventName: string; // e.g. 'hiravo.application.stage_moved'
-  aggregateType: string; // e.g. 'application'
-  aggregateId: string; // Target entity UUID
-  actorId?: string; // User ID who performed the action
-  timestamp: string; // ISO 8601 UTC
-  payload: T;
-}
+    Note over Worker,Consumer: Asynchronous Worker Consumption
+    Redis->>Worker: Dispatch Job
+    Worker->>Worker: Validate tenantId envelope (Fail-closed)
+    Worker->>Consumer: Consume with Idempotency Guard
+    Consumer->>DB: BEGIN TX withTenantContext(tenantId)
+    Consumer->>DB: Check if processed_events contains event.id
+    Consumer->>DB: Execute Side-effects (e.g. Send Email, Audit Log)
+    Consumer->>DB: Record event.id as processed
+    Consumer->>DB: COMMIT TX
 ```
 
-### Key Event Definitions
+---
 
-#### `hiravo.application.stage_moved`
-- **Trigger**: Application moved from Stage A to Stage B in pipeline.
-- **Payload**:
-  ```json
-  {
-    "applicationId": "c3f3e18a-9a99-4785-8e7c-b6a95f9c6d31",
-    "jobId": "f781a942-1204-4861-9c17-91a13bc49cf2",
-    "candidateId": "481a57e3-059e-4361-9c3f-4e08f5d02341",
-    "fromStageId": "0b15bcae-8df8-4d5f-9aa1-b76f2df83021",
-    "toStageId": "5c9b4e12-70b1-4bb6-bc17-f584e90c29a8",
-    "stageType": "interview"
-  }
-  ```
-- **Downstream Consumers**:
-  - `AutomationWorker`: Checks if an active rule matches `stage_entered`.
-  - `CommunicationsWorker`: Sends automated candidate update email if configured.
-  - `AuditWorker`: Writes immutable audit entry.
+## 2. Reliability & Delivery Guarantees
 
-#### `hiravo.candidate.resume_uploaded`
-- **Trigger**: New resume PDF uploaded to S3.
-- **Payload**:
-  ```json
-  {
-    "candidateId": "481a57e3-059e-4361-9c3f-4e08f5d02341",
-    "fileId": "19b0572e-3652-47e1-884c-f1f3e7804471",
-    "s3Key": "tenants/acme/resumes/19b0572e.pdf"
-  }
-  ```
-- **Downstream Consumers**:
-  - `ResumeWorker`: Scans for viruses (ClamAV), extracts text, runs AI parsing, generates vector embedding.
+### 1. At-Least-Once Delivery
+The Transactional Outbox guarantees that every emitted event will be delivered to the queue at least once. Even in cases of network partitions or process crashes during the relay, un-acked events remain in `status='pending'` and are picked up on subsequent polling cycles.
 
-#### `hiravo.offer.status_changed`
-- **Trigger**: Offer moved to `approved`, `sent`, or `signed`.
-- **Payload**:
-  ```json
-  {
-    "offerId": "81f082c1-304a-46be-9e1f-7b89e3a6c201",
-    "applicationId": "c3f3e18a-9a99-4785-8e7c-b6a95f9c6d31",
-    "newStatus": "signed"
-  }
+### 2. Idempotent Event Consumers
+Because delivery is at-least-once, consumers must be idempotent:
+- Every outbox event has an immutable, globally unique `id` (UUID v4).
+- The worker supplies `jobId: event.id` to BullMQ, utilizing Redis' native deduplication to prevent duplicate concurrent jobs.
+- Handlers store processed event IDs inside their transactional domain operations:
+  ```sql
+  INSERT INTO processed_events (tenant_id, event_id, handler_name, processed_at)
+  VALUES ($1, $2, $3, NOW())
+  ON CONFLICT (tenant_id, event_id, handler_name) DO NOTHING;
   ```
-- **Downstream Consumers**:
-  - `PipelineWorker`: Automatically marks application as `hired`.
-  - `AnalyticsWorker`: Records time-to-hire metric.
+  If zero rows are inserted, the consumer safely skips processing without re-executing side-effects.
+
+### 3. Retry, Exponential Backoff & Circuit Breaking
+Jobs that fail due to transient downstream errors (e.g. email provider rate limits) are automatically retried with exponential backoff:
+- **Critical Queue**: 3 retries (1s, 5s, 15s).
+- **Email Queue**: 5 retries (10s, 1m, 5m, 15m, 1h).
+- **Resume Processing Queue**: 3 retries (5s, 30s, 2m).
+- **Outbox Relay**: Retries updating outbox table with exponential backoff up to 5 times.
+
+### 4. Failed Event Recovery & Dead-Letter Queues (DLQ)
+When a job exhausts all configured retries:
+1. BullMQ automatically moves the job into the corresponding Dead-Letter Queue (e.g., `emails-dlq`, `resumes-dlq`).
+2. The `outbox_events` row is updated with `status = 'failed'` and the error stack trace is recorded in `last_error`.
+3. An administrative re-drive API (`POST /api/v1/admin/outbox/:id/retry`) and automated retry job allow operators to re-enqueue failed events once downstream dependencies recover.
+
+### 5. Strict Tenant-Scoped Processing
+- Every event emitted into `outbox_events` and enqueued into BullMQ carries `tenant_id`.
+- The worker process enforces tenant isolation by extracting `job.data.tenantId` and wrapping the entire execution inside `withTenantContext(job.data.tenantId, ...)`.
+- If a job payload lacks `tenantId`, it is immediately rejected without database access.

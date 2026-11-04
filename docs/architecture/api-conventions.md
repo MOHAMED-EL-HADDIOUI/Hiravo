@@ -1,6 +1,6 @@
 # Hiravo — API Conventions & Standards
 
-> Phase 0 Architectural Contract: RESTful protocol, RFC 7807 Problem Details, cursor pagination, idempotency semantics, and typed contracts.
+> Phase 0/1 Architectural Contract: RESTful protocol, RFC 9457 Problem Details, cursor pagination, idempotency semantics, and typed contracts.
 
 ---
 
@@ -21,9 +21,9 @@ All Hiravo HTTP APIs follow consistent, predictable REST patterns versioned unde
 
 ---
 
-## 2. Standardized Error Handling: RFC 7807 Problem Details
+## 2. Standardized Error Handling: RFC 9457 Problem Details
 
-All error responses return `application/problem+json` matching RFC 7807:
+All error responses return `application/problem+json` matching the modern **RFC 9457** standard (which supersedes RFC 7807):
 
 ```json
 {
@@ -33,7 +33,7 @@ All error responses return `application/problem+json` matching RFC 7807:
   "detail": "Application cannot transition from 'Offer' to 'Screening'.",
   "instance": "/api/v1/applications/c3f3e18a-9a99-4785-8e7c-b6a95f9c6d31/move-stage",
   "code": "APPLICATION_STAGE_INVALID",
-  "timestamp": "2026-11-04T01:50:00Z",
+  "timestamp": "2026-11-04T02:00:00Z",
   "correlation_id": "req_84f93a10-449e-4a6c-9407-7bb2a4a75549",
   "invalid_params": [
     {
@@ -135,33 +135,4 @@ To prevent the "lost update" problem when multiple recruiters edit the same cand
 
 ## 6. Shared Contracts via Zod (`packages/contracts`)
 
-Contracts are defined once in TypeScript using Zod and shared between `apps/api`, `apps/web`, and `apps/careers`:
-
-```typescript
-// packages/contracts/src/jobs/job.dto.ts
-import { z } from 'zod';
-
-export const CreateJobSchema = z.object({
-  title: z.string().min(3).max(255),
-  departmentId: z.string().uuid(),
-  locationId: z.string().uuid(),
-  employmentType: z.enum(['full_time', 'part_time', 'contract', 'internship']),
-  descriptionHtml: z.string().min(20),
-  requirementsHtml: z.string().optional(),
-  salaryMin: z.number().positive().optional(),
-  salaryMax: z.number().positive().optional(),
-  salaryCurrency: z.string().length(3).default('USD'),
-  salaryVisible: z.boolean().default(true),
-  screeningQuestions: z.array(z.object({
-    id: z.string(),
-    question: z.string(),
-    type: z.enum(['text', 'number', 'boolean', 'file', 'multiple_choice']),
-    required: z.boolean(),
-    options: z.array(z.string()).optional()
-  })).default([])
-});
-
-export type CreateJobDto = z.infer<typeof CreateJobSchema>;
-```
-
-NestJS validates incoming request bodies with a global `ZodValidationPipe` that maps parse errors into RFC 7807 responses. OpenAPI documentation is generated directly from these schemas via `@asteasolutions/zod-to-openapi`.
+Contracts are defined once in TypeScript using Zod and shared between `apps/api`, `apps/web`, and `apps/careers`. NestJS validates incoming request bodies with a global `ZodValidationPipe` that maps parse errors into RFC 9457 responses. OpenAPI 3.1 documentation is generated directly from these schemas.

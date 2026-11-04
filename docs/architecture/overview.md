@@ -237,7 +237,7 @@ here; each is captured as an ADR so the reasoning survives.
 | AuthZ | Role → permission matrix, `@RequirePermissions()` guard, UI gating from the same matrix | [modules.md](modules.md) |
 | Multi-tenancy | `tenant_id` + Postgres RLS + per-transaction `SET LOCAL` | [multi-tenancy.md](multi-tenancy.md) |
 | Validation | Zod schemas in `packages/contracts`, OpenAPI generated from them | [api-conventions.md](api-conventions.md) |
-| Errors | RFC 7807 `application/problem+json` with stable machine-readable `code` | [api-conventions.md](api-conventions.md) |
+| Errors | RFC 9457 `application/problem+json` with stable machine-readable `code` | [api-conventions.md](api-conventions.md) |
 | Pagination | Cursor-based everywhere, `limit` ≤ 200 | [api-conventions.md](api-conventions.md) |
 | Idempotency | `Idempotency-Key` header → `idempotency_keys` table, 24 h window | [api-conventions.md](api-conventions.md) |
 | Concurrency | `ETag` + `If-Match` on mutable aggregates | [api-conventions.md](api-conventions.md) |
