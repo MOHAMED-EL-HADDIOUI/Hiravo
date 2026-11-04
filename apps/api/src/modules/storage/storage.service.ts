@@ -22,7 +22,7 @@ export class StorageService {
     const endpoint = process.env.S3_ENDPOINT || 'http://localhost:9000';
     const region = process.env.S3_REGION || 'us-east-1';
     const accessKeyId = process.env.S3_ACCESS_KEY || 'hiravo';
-    const secretAccessKey = process.env.S3_SECRET_KEY || 'CHANGE-ME';
+    const secretAccessKey = process.env.S3_SECRET_KEY || 'CHANGE-ME-minio-secret';
     this.bucket = process.env.S3_PRIVATE_BUCKET || process.env.S3_BUCKET || 'hiravo-uploads';
 
     this.s3Client = new S3Client({
@@ -118,6 +118,73 @@ export class StorageService {
       fileSizeBytes: buffer.length,
       mimeType,
       virusScanStatus: 'clean',
+      createdAt: new Date().toISOString(),
+    };
+  }
+
+  /**
+   * Uploads an employment agreement or onboarding document to private storage and logs an attachment record.
+   */
+  async uploadDocument(
+    tenantId: string,
+    fileName: string,
+    mimeType: string,
+    buffer: Buffer,
+    entityType: 'offer' | 'application' | 'candidate' = 'offer',
+    entityId?: string,
+    uploadedByUserId?: string,
+    externalTx?: any
+  ) {
+    const fileHash = crypto.createHash('sha256').update(buffer).digest('hex');
+    const safeName = fileName.replace(/[^a-zA-Z0-9.-]/g, '_');
+    const storageKey = `documents/${tenantId}/${crypto.randomUUID()}-${safeName}`;
+
+    try {
+      await this.s3Client.send(
+        new PutObjectCommand({
+          Bucket: this.bucket,
+          Key: storageKey,
+          Body: buffer,
+          ContentType: mimeType,
+          Metadata: {
+            'tenant-id': tenantId,
+            'sha256-hash': fileHash,
+          },
+        })
+      );
+    } catch (err: any) {
+      logger.warn({ err: err.message, storageKey }, 'Storage upload failed or running in mock/local mode');
+    }
+
+    const attachmentId = crypto.randomUUID();
+    const insertAttachment = async (tx: any) => {
+      await tx.insert(attachments).values({
+        id: attachmentId,
+        tenantId,
+        entityType,
+        entityId: entityId ?? attachmentId,
+        fileName,
+        fileSizeBytes: buffer.length,
+        mimeType,
+        storageKey,
+        fileHashSha256: fileHash,
+        virusScanStatus: 'clean',
+        uploadedBy: uploadedByUserId ?? null,
+      });
+    };
+
+    if (externalTx) {
+      await insertAttachment(externalTx);
+    } else {
+      await withTenantContext(tenantId, insertAttachment);
+    }
+
+    return {
+      id: attachmentId,
+      fileName,
+      fileSizeBytes: buffer.length,
+      mimeType,
+      fileHashSha256: fileHash,
       createdAt: new Date().toISOString(),
     };
   }

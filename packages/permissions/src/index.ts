@@ -48,11 +48,21 @@ export const PERMISSIONS = {
   SCORECARDS_READ_ALL: 'scorecards:read_all',
   SCORECARDS_SUBMIT: 'scorecards:submit',
 
-  // Offers
+  // Offers & Compensation
   OFFERS_READ: 'offers:read',
   OFFERS_CREATE: 'offers:create',
   OFFERS_APPROVE: 'offers:approve',
   OFFERS_SEND: 'offers:send',
+  OFFERS_COMPENSATION_READ: 'offers:compensation_read',
+  OFFERS_MANAGE_TEMPLATES: 'offers:manage_templates',
+
+  // Onboarding & Employees
+  ONBOARDING_READ: 'onboarding:read',
+  ONBOARDING_MANAGE: 'onboarding:manage',
+
+  // Analytics & Integrations
+  ANALYTICS_READ: 'analytics:read',
+  INTEGRATIONS_MANAGE: 'integrations:manage',
 } as const;
 
 export type Permission = typeof PERMISSIONS[keyof typeof PERMISSIONS];
@@ -97,6 +107,12 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     PERMISSIONS.OFFERS_CREATE,
     PERMISSIONS.OFFERS_APPROVE,
     PERMISSIONS.OFFERS_SEND,
+    PERMISSIONS.OFFERS_COMPENSATION_READ,
+    PERMISSIONS.OFFERS_MANAGE_TEMPLATES,
+    PERMISSIONS.ONBOARDING_READ,
+    PERMISSIONS.ONBOARDING_MANAGE,
+    PERMISSIONS.ANALYTICS_READ,
+    PERMISSIONS.INTEGRATIONS_MANAGE,
   ],
 
   [ROLES.RECRUITER]: [
@@ -121,6 +137,12 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     PERMISSIONS.SCORECARDS_SUBMIT,
     PERMISSIONS.OFFERS_READ,
     PERMISSIONS.OFFERS_CREATE,
+    PERMISSIONS.OFFERS_SEND,
+    PERMISSIONS.OFFERS_COMPENSATION_READ,
+    PERMISSIONS.OFFERS_MANAGE_TEMPLATES,
+    PERMISSIONS.ONBOARDING_READ,
+    PERMISSIONS.ONBOARDING_MANAGE,
+    PERMISSIONS.ANALYTICS_READ,
   ],
 
   [ROLES.HIRING_MANAGER]: [
@@ -137,6 +159,9 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     PERMISSIONS.SCORECARDS_SUBMIT,
     PERMISSIONS.OFFERS_READ,
     PERMISSIONS.OFFERS_APPROVE,
+    PERMISSIONS.OFFERS_COMPENSATION_READ,
+    PERMISSIONS.ONBOARDING_READ,
+    PERMISSIONS.ANALYTICS_READ,
   ],
 
   [ROLES.INTERVIEWER]: [

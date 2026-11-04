@@ -10,6 +10,9 @@ import { JobsModule } from './modules/jobs/jobs.module.js';
 import { CandidatesModule } from './modules/candidates/candidates.module.js';
 import { PublicCareersModule } from './modules/public-careers/public-careers.module.js';
 import { InterviewsModule } from './modules/interviews/interviews.module.js';
+import { OffersModule } from './modules/offers/offers.module.js';
+import { OnboardingModule } from './modules/onboarding/onboarding.module.js';
+import { AnalyticsModule } from './modules/analytics/analytics.module.js';
 import { Rfc9457ExceptionFilter } from './common/filters/rfc9457-exception.filter.js';
 import { TenantContextInterceptor } from './common/interceptors/tenant-context.interceptor.js';
 
@@ -25,6 +28,9 @@ import { TenantContextInterceptor } from './common/interceptors/tenant-context.i
     CandidatesModule,
     PublicCareersModule,
     InterviewsModule,
+    OffersModule,
+    OnboardingModule,
+    AnalyticsModule,
   ],
   providers: [
     {

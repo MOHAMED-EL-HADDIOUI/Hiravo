@@ -6,3 +6,4 @@ export * from './idempotency.js';
 export * from './jobs.js';
 export * from './candidates.js';
 export * from './interviews.js';
+export * from './offers.js';

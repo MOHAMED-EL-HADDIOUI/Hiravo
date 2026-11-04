@@ -614,6 +614,222 @@ export async function runMigrations() {
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       );
       CREATE INDEX IF NOT EXISTS interview_decisions_tenant_app_idx ON interview_decisions(tenant_id, application_id);
+
+      -- Phase 5 DDL: Offers, Approvals, Documents, Signatures, Onboarding & Integrations
+      CREATE TABLE IF NOT EXISTS offer_templates (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+        name VARCHAR(150) NOT NULL,
+        description TEXT,
+        body_html TEXT NOT NULL,
+        placeholders JSONB NOT NULL DEFAULT '[]'::jsonb,
+        is_default BOOLEAN NOT NULL DEFAULT false,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      CREATE INDEX IF NOT EXISTS offer_templates_tenant_idx ON offer_templates(tenant_id);
+
+      CREATE TABLE IF NOT EXISTS offers (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+        application_id UUID NOT NULL REFERENCES applications(id) ON DELETE CASCADE,
+        candidate_id UUID NOT NULL REFERENCES candidates(id) ON DELETE CASCADE,
+        job_id UUID NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,
+        department_id UUID REFERENCES departments(id) ON DELETE SET NULL,
+        location_id UUID REFERENCES locations(id) ON DELETE SET NULL,
+        reporting_manager_id UUID REFERENCES users(id) ON DELETE SET NULL,
+        template_id UUID REFERENCES offer_templates(id) ON DELETE SET NULL,
+        position_title VARCHAR(200) NOT NULL,
+        employment_type VARCHAR(32) NOT NULL DEFAULT 'full_time',
+        start_date TIMESTAMPTZ NOT NULL,
+        contract_end_date TIMESTAMPTZ,
+        base_salary NUMERIC(12, 2) NOT NULL,
+        currency VARCHAR(3) NOT NULL DEFAULT 'USD',
+        pay_frequency VARCHAR(32) NOT NULL DEFAULT 'annual',
+        bonus_target NUMERIC(12, 2),
+        bonus_description TEXT,
+        benefits_summary TEXT,
+        probation_period_months INTEGER,
+        working_hours_per_week NUMERIC(5, 2),
+        vacation_days_per_year INTEGER,
+        special_conditions TEXT,
+        status VARCHAR(32) NOT NULL DEFAULT 'draft',
+        version INTEGER NOT NULL DEFAULT 1,
+        invitation_token_hash VARCHAR(128) UNIQUE,
+        token_expires_at TIMESTAMPTZ,
+        expires_at TIMESTAMPTZ NOT NULL,
+        sent_at TIMESTAMPTZ,
+        viewed_at TIMESTAMPTZ,
+        accepted_at TIMESTAMPTZ,
+        declined_at TIMESTAMPTZ,
+        decline_reason TEXT,
+        signed_document_attachment_id UUID REFERENCES attachments(id) ON DELETE SET NULL,
+        created_by UUID REFERENCES users(id) ON DELETE SET NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      CREATE INDEX IF NOT EXISTS offers_tenant_idx ON offers(tenant_id);
+      CREATE INDEX IF NOT EXISTS offers_application_idx ON offers(tenant_id, application_id);
+      CREATE INDEX IF NOT EXISTS offers_candidate_idx ON offers(tenant_id, candidate_id);
+      CREATE INDEX IF NOT EXISTS offers_status_idx ON offers(tenant_id, status);
+
+      CREATE TABLE IF NOT EXISTS offer_versions (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+        offer_id UUID NOT NULL REFERENCES offers(id) ON DELETE CASCADE,
+        version_number INTEGER NOT NULL,
+        snapshot JSONB NOT NULL,
+        created_by UUID REFERENCES users(id) ON DELETE SET NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        CONSTRAINT uq_offer_versions_tenant_offer_ver UNIQUE(tenant_id, offer_id, version_number)
+      );
+      CREATE INDEX IF NOT EXISTS offer_versions_tenant_offer_idx ON offer_versions(tenant_id, offer_id);
+
+      CREATE TABLE IF NOT EXISTS offer_approvals (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+        offer_id UUID NOT NULL REFERENCES offers(id) ON DELETE CASCADE,
+        version_number INTEGER NOT NULL,
+        status VARCHAR(32) NOT NULL DEFAULT 'pending',
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      CREATE INDEX IF NOT EXISTS offer_approvals_tenant_offer_idx ON offer_approvals(tenant_id, offer_id);
+
+      CREATE TABLE IF NOT EXISTS offer_approval_steps (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+        approval_id UUID NOT NULL REFERENCES offer_approvals(id) ON DELETE CASCADE,
+        offer_id UUID NOT NULL REFERENCES offers(id) ON DELETE CASCADE,
+        approver_user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        step_order INTEGER NOT NULL DEFAULT 1,
+        status VARCHAR(32) NOT NULL DEFAULT 'pending',
+        decision_reason TEXT,
+        decided_at TIMESTAMPTZ,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      CREATE INDEX IF NOT EXISTS offer_approval_steps_tenant_approval_idx ON offer_approval_steps(tenant_id, approval_id);
+      CREATE INDEX IF NOT EXISTS offer_approval_steps_approver_idx ON offer_approval_steps(tenant_id, approver_user_id, status);
+
+      CREATE TABLE IF NOT EXISTS offer_negotiations (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+        offer_id UUID NOT NULL REFERENCES offers(id) ON DELETE CASCADE,
+        candidate_id UUID NOT NULL REFERENCES candidates(id) ON DELETE CASCADE,
+        notes TEXT NOT NULL,
+        counter_salary NUMERIC(12, 2),
+        counter_start_date TIMESTAMPTZ,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      CREATE INDEX IF NOT EXISTS offer_negotiations_tenant_offer_idx ON offer_negotiations(tenant_id, offer_id);
+
+      CREATE TABLE IF NOT EXISTS offer_documents (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+        offer_id UUID NOT NULL REFERENCES offers(id) ON DELETE CASCADE,
+        version_number INTEGER NOT NULL,
+        attachment_id UUID NOT NULL REFERENCES attachments(id) ON DELETE CASCADE,
+        document_type VARCHAR(32) NOT NULL DEFAULT 'sent',
+        document_hash VARCHAR(64),
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      CREATE INDEX IF NOT EXISTS offer_documents_tenant_offer_idx ON offer_documents(tenant_id, offer_id);
+
+      CREATE TABLE IF NOT EXISTS offer_signatures (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+        offer_id UUID NOT NULL REFERENCES offers(id) ON DELETE CASCADE,
+        signatory_name VARCHAR(200) NOT NULL,
+        signatory_email VARCHAR(255) NOT NULL,
+        signatory_role VARCHAR(32) NOT NULL DEFAULT 'candidate',
+        signature_type VARCHAR(32) NOT NULL DEFAULT 'electronic',
+        status VARCHAR(32) NOT NULL DEFAULT 'completed',
+        signed_document_attachment_id UUID REFERENCES attachments(id) ON DELETE SET NULL,
+        ip_address VARCHAR(45),
+        user_agent TEXT,
+        signed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      CREATE INDEX IF NOT EXISTS offer_signatures_tenant_offer_idx ON offer_signatures(tenant_id, offer_id);
+
+      CREATE TABLE IF NOT EXISTS onboarding_templates (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+        name VARCHAR(150) NOT NULL,
+        department_id UUID REFERENCES departments(id) ON DELETE SET NULL,
+        employment_type VARCHAR(32),
+        description TEXT,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      CREATE INDEX IF NOT EXISTS onboarding_templates_tenant_idx ON onboarding_templates(tenant_id);
+
+      CREATE TABLE IF NOT EXISTS onboarding_processes (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+        offer_id UUID NOT NULL REFERENCES offers(id) ON DELETE CASCADE,
+        candidate_id UUID NOT NULL REFERENCES candidates(id) ON DELETE CASCADE,
+        job_id UUID NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,
+        coordinator_user_id UUID REFERENCES users(id) ON DELETE SET NULL,
+        status VARCHAR(32) NOT NULL DEFAULT 'in_progress',
+        start_date TIMESTAMPTZ NOT NULL,
+        completed_at TIMESTAMPTZ,
+        notes TEXT,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        CONSTRAINT uq_onboarding_processes_offer UNIQUE(tenant_id, offer_id)
+      );
+      CREATE INDEX IF NOT EXISTS onboarding_processes_tenant_idx ON onboarding_processes(tenant_id);
+      CREATE INDEX IF NOT EXISTS onboarding_processes_candidate_idx ON onboarding_processes(tenant_id, candidate_id);
+
+      CREATE TABLE IF NOT EXISTS onboarding_tasks (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+        process_id UUID NOT NULL REFERENCES onboarding_processes(id) ON DELETE CASCADE,
+        title VARCHAR(200) NOT NULL,
+        description TEXT,
+        category VARCHAR(50) NOT NULL DEFAULT 'other',
+        assigned_role VARCHAR(32) NOT NULL DEFAULT 'candidate',
+        assigned_user_id UUID REFERENCES users(id) ON DELETE SET NULL,
+        status VARCHAR(32) NOT NULL DEFAULT 'pending',
+        is_required BOOLEAN NOT NULL DEFAULT true,
+        due_date TIMESTAMPTZ NOT NULL,
+        attachment_id UUID REFERENCES attachments(id) ON DELETE SET NULL,
+        verified_by UUID REFERENCES users(id) ON DELETE SET NULL,
+        verified_at TIMESTAMPTZ,
+        completed_at TIMESTAMPTZ,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      CREATE INDEX IF NOT EXISTS onboarding_tasks_tenant_process_idx ON onboarding_tasks(tenant_id, process_id);
+      CREATE INDEX IF NOT EXISTS onboarding_tasks_status_idx ON onboarding_tasks(tenant_id, status);
+
+      CREATE TABLE IF NOT EXISTS external_integrations (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+        provider VARCHAR(64) NOT NULL,
+        is_active BOOLEAN NOT NULL DEFAULT false,
+        config JSONB NOT NULL DEFAULT '{}'::jsonb,
+        last_sync_at TIMESTAMPTZ,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        CONSTRAINT uq_ext_integrations_tenant_provider UNIQUE(tenant_id, provider)
+      );
+
+      CREATE TABLE IF NOT EXISTS integration_events (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+        integration_id UUID NOT NULL REFERENCES external_integrations(id) ON DELETE CASCADE,
+        event_type VARCHAR(100) NOT NULL,
+        status VARCHAR(32) NOT NULL DEFAULT 'pending',
+        payload JSONB NOT NULL DEFAULT '{}'::jsonb,
+        response JSONB,
+        error_message TEXT,
+        attempt_count INTEGER NOT NULL DEFAULT 0,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        processed_at TIMESTAMPTZ
+      );
+      CREATE INDEX IF NOT EXISTS integration_events_tenant_idx ON integration_events(tenant_id);
+      CREATE INDEX IF NOT EXISTS integration_events_status_idx ON integration_events(tenant_id, status);
     `);
 
     // 2. Row-Level Security Enable & Force on all tenant-owned tables
@@ -656,6 +872,20 @@ export async function runMigrations() {
       'interview_evaluations',
       'interview_evaluation_scores',
       'interview_decisions',
+      // Phase 5 tables
+      'offer_templates',
+      'offers',
+      'offer_versions',
+      'offer_approvals',
+      'offer_approval_steps',
+      'offer_negotiations',
+      'offer_documents',
+      'offer_signatures',
+      'onboarding_templates',
+      'onboarding_processes',
+      'onboarding_tasks',
+      'external_integrations',
+      'integration_events',
     ];
 
     for (const table of rlsTables) {
@@ -713,6 +943,20 @@ export async function runMigrations() {
       'interview_evaluations',
       'interview_evaluation_scores',
       'interview_decisions',
+      // Phase 5 tables
+      'offer_templates',
+      'offers',
+      'offer_versions',
+      'offer_approvals',
+      'offer_approval_steps',
+      'offer_negotiations',
+      'offer_documents',
+      'offer_signatures',
+      'onboarding_templates',
+      'onboarding_processes',
+      'onboarding_tasks',
+      'external_integrations',
+      'integration_events',
     ];
 
     for (const table of standardTables) {

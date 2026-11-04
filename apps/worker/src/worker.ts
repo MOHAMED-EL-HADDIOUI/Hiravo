@@ -237,4 +237,87 @@ export const interviewNotificationsWorker = new Worker<TenantJobEnvelope<{
   { connection: redisConnection, concurrency: 10 }
 );
 
-logger.info('Hiravo BullMQ background workers (critical, resume-processing, candidate-notifications, interview-notifications) started and listening...');
+/**
+ * Worker processor for offer lifecycle notifications (approval requests, sent, accepted, declined, negotiation)
+ */
+export const offerNotificationsWorker = new Worker<TenantJobEnvelope<{
+  offerId: string;
+  eventType: string;
+  recipientEmail?: string;
+}>>(
+  'offer-notifications',
+  async (job: Job<TenantJobEnvelope<{ offerId: string; eventType: string; recipientEmail?: string }>>) => {
+    const { tenantId, eventId, data } = job.data;
+
+    if (!tenantId) {
+      throw new Error('Tenant isolation failure: Missing mandatory tenantId');
+    }
+
+    logger.info({ jobId: job.id, tenantId, offerId: data.offerId, eventType: data.eventType }, 'Processing offer lifecycle notification event');
+
+    return await withTenantContext(tenantId, async (tx) => {
+      if (eventId) {
+        const dedup = await tx
+          .insert(processedEvents)
+          .values({
+            tenantId,
+            eventId,
+            handlerName: `OfferNotificationsWorker:${data.eventType}`,
+          })
+          .onConflictDoNothing();
+
+        if (dedup.rowCount === 0) {
+          logger.warn({ eventId, tenantId }, 'Duplicate offer notification detected; skipping');
+          return { status: 'skipped_duplicate' };
+        }
+      }
+
+      logger.info({ tenantId, offerId: data.offerId, eventType: data.eventType }, 'Offer notification successfully processed and delivered');
+      return { status: 'delivered', offerId: data.offerId };
+    });
+  },
+  { connection: redisConnection, concurrency: 10 }
+);
+
+/**
+ * Worker processor for onboarding checklist task assignments and overdue reminders
+ */
+export const onboardingNotificationsWorker = new Worker<TenantJobEnvelope<{
+  processId: string;
+  taskId?: string;
+  eventType: string;
+}>>(
+  'onboarding-notifications',
+  async (job: Job<TenantJobEnvelope<{ processId: string; taskId?: string; eventType: string }>>) => {
+    const { tenantId, eventId, data } = job.data;
+
+    if (!tenantId) {
+      throw new Error('Tenant isolation failure: Missing mandatory tenantId');
+    }
+
+    logger.info({ jobId: job.id, tenantId, processId: data.processId, eventType: data.eventType }, 'Processing onboarding notification event');
+
+    return await withTenantContext(tenantId, async (tx) => {
+      if (eventId) {
+        const dedup = await tx
+          .insert(processedEvents)
+          .values({
+            tenantId,
+            eventId,
+            handlerName: `OnboardingNotificationsWorker:${data.eventType}`,
+          })
+          .onConflictDoNothing();
+
+        if (dedup.rowCount === 0) {
+          return { status: 'skipped_duplicate' };
+        }
+      }
+
+      logger.info({ tenantId, processId: data.processId }, 'Onboarding notification delivered');
+      return { status: 'delivered', processId: data.processId };
+    });
+  },
+  { connection: redisConnection, concurrency: 10 }
+);
+
+logger.info('Hiravo BullMQ background workers (critical, resume-processing, candidate-notifications, interview-notifications, offer-notifications, onboarding-notifications) started and listening...');

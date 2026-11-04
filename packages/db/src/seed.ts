@@ -1,4 +1,5 @@
 import argon2 from 'argon2';
+import crypto from 'node:crypto';
 import { migrationPool } from './client.js';
 
 export const SEED_DATA = {
@@ -121,6 +122,24 @@ export const SEED_DATA = {
       id: 'e4444444-4444-4444-a444-444444444444',
     },
   },
+  offers: {
+    templateStandard: {
+      id: 'd1111111-1111-4111-8111-111111111111',
+      name: 'Standard Full-Time Offer Letter',
+    },
+    johnDoeOffer: {
+      id: 'd2222222-2222-4222-8222-222222222222',
+      positionTitle: 'Senior Full Stack Engineer',
+      baseSalary: 165000,
+      tokenPlain: 'seed-john-doe-offer-token',
+    },
+  },
+  onboarding: {
+    templateStandard: {
+      id: 'd3333333-3333-4333-8333-333333333333',
+      name: 'Engineering Onboarding Workflow',
+    },
+  },
 };
 
 export async function runSeeds() {
@@ -158,9 +177,9 @@ export async function runSeeds() {
     // 3. Users
     for (const u of Object.values(SEED_DATA.users)) {
       await client.query(
-        `INSERT INTO users (id, email, password_hash, full_name, is_platform_super_admin, is_active)
-         VALUES ($1, $2, $3, $4, $5, true)
-         ON CONFLICT (email) DO UPDATE SET full_name = EXCLUDED.full_name`,
+        `INSERT INTO users (id, email, password_hash, full_name, is_platform_super_admin, is_active, mfa_enabled, mfa_secret)
+         VALUES ($1, $2, $3, $4, $5, true, false, null)
+         ON CONFLICT (email) DO UPDATE SET full_name = EXCLUDED.full_name, mfa_enabled = false, mfa_secret = null`,
         [u.id, u.email, defaultPasswordHash, u.fullName, u.isPlatformSuperAdmin]
       );
     }
@@ -470,6 +489,89 @@ export async function runSeeds() {
         [acmeId, SEED_DATA.users.interviewer.id, day]
       );
     }
+
+    // 23. Seed Offer Template
+    const offerTemplateId = SEED_DATA.offers.templateStandard.id;
+    await client.query(
+      `INSERT INTO offer_templates (id, tenant_id, name, description, body_html, placeholders, is_default)
+       VALUES ($1, $2, $3, 'Standard executive and engineering contract template', 
+               '<p>Dear {{candidate_name}},</p><p>We are pleased to offer you the position of <strong>{{position_title}}</strong> at {{company_name}} with an annual base compensation of {{salary}} {{currency}}.</p><p>Your anticipated start date is {{start_date}}.</p>', 
+               '["candidate_name", "position_title", "company_name", "salary", "currency", "start_date"]'::jsonb, true)
+       ON CONFLICT (id) DO NOTHING`,
+      [offerTemplateId, acmeId, SEED_DATA.offers.templateStandard.name]
+    );
+
+    // 24. Seed Offer for John Doe (status: 'approved', token hash of seed token)
+    const offerId = SEED_DATA.offers.johnDoeOffer.id;
+    const tokenHash = crypto.createHash('sha256').update(SEED_DATA.offers.johnDoeOffer.tokenPlain).digest('hex');
+    const offerStartDate = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000);
+    const offerExpiresAt = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+
+    await client.query(
+      `INSERT INTO offers (
+        id, tenant_id, application_id, candidate_id, job_id, department_id, location_id, reporting_manager_id,
+        template_id, position_title, employment_type, start_date, base_salary, currency, pay_frequency,
+        bonus_target, bonus_description, benefits_summary, probation_period_months, working_hours_per_week,
+        vacation_days_per_year, status, version, invitation_token_hash, token_expires_at, expires_at, created_by
+       )
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'full_time', $11, 165000, 'USD', 'annual',
+               20000, '15% performance bonus paid semi-annually', 'Comprehensive health, dental, 401(k) 4% match',
+               3, 40, 25, 'approved', 1, $12, $13, $13, $14)
+       ON CONFLICT (id) DO UPDATE SET
+         status = 'approved',
+         invitation_token_hash = EXCLUDED.invitation_token_hash,
+         base_salary = EXCLUDED.base_salary,
+         version = 1`,
+      [
+        offerId,
+        acmeId,
+        applicationId,
+        candidateId,
+        job.id,
+        SEED_DATA.departments.engineering.id,
+        SEED_DATA.locations.remoteUS.id,
+        SEED_DATA.users.hiringManager.id,
+        offerTemplateId,
+        SEED_DATA.offers.johnDoeOffer.positionTitle,
+        offerStartDate.toISOString(),
+        tokenHash,
+        offerExpiresAt.toISOString(),
+        SEED_DATA.users.recruiter.id,
+      ]
+    );
+
+    // 25. Seed Offer Version Snapshot & Approvals
+    await client.query(
+      `INSERT INTO offer_versions (id, tenant_id, offer_id, version_number, snapshot, created_by)
+       VALUES ('d4444444-4444-4444-8444-444444444444', $1, $2, 1, 
+               '{"positionTitle": "Senior Full Stack Engineer", "baseSalary": 165000, "currency": "USD"}'::jsonb, $3)
+       ON CONFLICT (tenant_id, offer_id, version_number) DO NOTHING`,
+      [acmeId, offerId, SEED_DATA.users.recruiter.id]
+    );
+
+    const approvalId = 'd5555555-5555-4555-8555-555555555555';
+    await client.query(
+      `INSERT INTO offer_approvals (id, tenant_id, offer_id, version_number, status)
+       VALUES ($1, $2, $3, 1, 'approved')
+       ON CONFLICT (id) DO NOTHING`,
+      [approvalId, acmeId, offerId]
+    );
+
+    await client.query(
+      `INSERT INTO offer_approval_steps (id, tenant_id, approval_id, offer_id, approver_user_id, step_order, status, decision_reason, decided_at)
+       VALUES ('d6666666-6666-4666-8666-666666666666', $1, $2, $3, $4, 1, 'approved', 'Approved by hiring manager within budget', NOW())
+       ON CONFLICT (id) DO NOTHING`,
+      [acmeId, approvalId, offerId, SEED_DATA.users.hiringManager.id]
+    );
+
+    // 26. Seed Onboarding Template
+    const onboardingTemplateId = SEED_DATA.onboarding.templateStandard.id;
+    await client.query(
+      `INSERT INTO onboarding_templates (id, tenant_id, name, department_id, employment_type, description)
+       VALUES ($1, $2, $3, $4, 'full_time', 'Standard 14-day preboarding & onboarding checklist')
+       ON CONFLICT (id) DO NOTHING`,
+      [onboardingTemplateId, acmeId, SEED_DATA.onboarding.templateStandard.name, SEED_DATA.departments.engineering.id]
+    );
 
     await client.query('COMMIT');
     console.log('✅ Hiravo seed data loaded successfully.');

@@ -22,6 +22,11 @@ import {
   interviewKits,
   interviewEvaluations,
   interviewDecisions,
+  offers,
+  offerTemplates,
+  offerApprovals,
+  onboardingProcesses,
+  onboardingTasks,
 } from '../src/schema/index.js';
 import { eq, sql } from 'drizzle-orm';
 import { ROLES, hasPermission, PERMISSIONS } from '@hiravo/permissions';
@@ -446,6 +451,60 @@ describe('Mandatory Security & Isolation Integration Tests (PostgreSQL RLS)', ()
           interviewerUserId: SEED_DATA.users.recruiter.id,
           recommendation: 'hire',
           isDraft: false,
+        });
+      })
+    ).rejects.toThrow();
+  });
+
+  it('15. Phase 5 RLS: Offers, templates, approvals, and onboarding are strictly tenant-isolated', async () => {
+    // Acme can read Acme's seeded offer and template
+    const acmeOffers = await withTenantContext(acmeId, async (tx) => {
+      return await tx.select().from(offers);
+    });
+    expect(acmeOffers.length).toBeGreaterThan(0);
+    expect(acmeOffers.every((o) => o.tenantId === acmeId)).toBe(true);
+
+    const acmeTemplates = await withTenantContext(acmeId, async (tx) => {
+      return await tx.select().from(offerTemplates);
+    });
+    expect(acmeTemplates.length).toBeGreaterThan(0);
+    expect(acmeTemplates.every((t) => t.tenantId === acmeId)).toBe(true);
+
+    // TechCorp CANNOT read Acme's offers or templates
+    const techOffers = await withTenantContext(techcorpId, async (tx) => {
+      return await tx.select().from(offers);
+    });
+    expect(techOffers.length).toBe(0);
+
+    const techTemplates = await withTenantContext(techcorpId, async (tx) => {
+      return await tx.select().from(offerTemplates);
+    });
+    expect(techTemplates.length).toBe(0);
+
+    // Attempting to spoof insert an offer under Acme with TechCorp tenantId must fail WITH CHECK policy
+    await expect(
+      withTenantContext(acmeId, async (tx) => {
+        await tx.insert(offers).values({
+          tenantId: techcorpId, // Spoofed
+          applicationId: crypto.randomUUID(),
+          candidateId: crypto.randomUUID(),
+          jobId: crypto.randomUUID(),
+          positionTitle: 'Spoofed VP Offer',
+          startDate: new Date(),
+          baseSalary: '200000',
+          expiresAt: new Date(Date.now() + 86400000),
+        });
+      })
+    ).rejects.toThrow();
+
+    // Attempting to spoof insert onboarding task under Acme for TechCorp must fail WITH CHECK policy
+    await expect(
+      withTenantContext(acmeId, async (tx) => {
+        await tx.insert(onboardingTasks).values({
+          tenantId: techcorpId, // Spoofed
+          processId: crypto.randomUUID(),
+          title: 'Spoofed Background Check',
+          dueDate: new Date(),
         });
       })
     ).rejects.toThrow();
