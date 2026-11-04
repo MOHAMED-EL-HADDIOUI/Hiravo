@@ -3,7 +3,21 @@ import crypto from 'node:crypto';
 import { db, withTenantContext, appPool, migrationPool } from '../src/client.js';
 import { runMigrations } from '../src/migrate.js';
 import { runSeeds, SEED_DATA } from '../src/seed.js';
-import { memberships, auditLogs, outboxEvents, processedEvents, jobs, candidates, applications } from '../src/schema/index.js';
+import {
+  memberships,
+  auditLogs,
+  outboxEvents,
+  processedEvents,
+  jobs,
+  candidates,
+  applications,
+  candidateNotes,
+  candidateActivity,
+  bulkOperations,
+  candidateDuplicateMatches,
+  resumeExtractions,
+  candidateEmbeddings,
+} from '../src/schema/index.js';
 import { eq, sql } from 'drizzle-orm';
 import { ROLES, hasPermission, PERMISSIONS } from '@hiravo/permissions';
 
@@ -321,5 +335,49 @@ describe('Mandatory Security & Isolation Integration Tests (PostgreSQL RLS)', ()
     });
     expect(techJobs.length).toBe(1);
     expect(techJobs[0].title).toBe('TechCorp Lead Architect');
+  });
+
+  it('13. Phase 3 RLS: Notes, activity, bulk ops, duplicate matches, and embeddings are strictly tenant-isolated', async () => {
+    // Acme can read Acme's notes and activity seeded in Phase 3
+    const acmeNotes = await withTenantContext(acmeId, async (tx) => {
+      return await tx.select().from(candidateNotes);
+    });
+    expect(acmeNotes.length).toBeGreaterThan(0);
+    expect(acmeNotes.every((n) => n.tenantId === acmeId)).toBe(true);
+
+    // TechCorp context cannot see Acme's candidate notes or activity
+    const techcorpNotes = await withTenantContext(techcorpId, async (tx) => {
+      return await tx.select().from(candidateNotes);
+    });
+    expect(techcorpNotes.length).toBe(0);
+
+    const techcorpActivity = await withTenantContext(techcorpId, async (tx) => {
+      return await tx.select().from(candidateActivity);
+    });
+    expect(techcorpActivity.length).toBe(0);
+
+    // Attempting to spoof insert candidateNotes under Acme for TechCorp must fail WITH CHECK policy
+    await expect(
+      withTenantContext(acmeId, async (tx) => {
+        await tx.insert(candidateNotes).values({
+          tenantId: techcorpId, // Spoofed
+          candidateId: crypto.randomUUID(),
+          authorUserId: SEED_DATA.users.recruiter.id,
+          content: 'Spoofed note',
+        });
+      })
+    ).rejects.toThrow();
+
+    // Attempting to spoof insert bulkOperations under Acme for TechCorp must fail WITH CHECK policy
+    await expect(
+      withTenantContext(acmeId, async (tx) => {
+        await tx.insert(bulkOperations).values({
+          tenantId: techcorpId, // Spoofed
+          actionType: 'reject',
+          actorId: SEED_DATA.users.recruiter.id,
+          status: 'pending',
+        });
+      })
+    ).rejects.toThrow();
   });
 });

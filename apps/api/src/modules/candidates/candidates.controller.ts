@@ -1,6 +1,19 @@
-import { Controller, Post, Get, Patch, Body, Param, Query, UseGuards, UseInterceptors, Inject } from '@nestjs/common';
+import {
+  Controller,
+  Post,
+  Get,
+  Patch,
+  Delete,
+  Body,
+  Param,
+  Query,
+  UseGuards,
+  UseInterceptors,
+  Inject,
+} from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { CandidatesService } from './candidates.service.js';
+import { SearchService } from './search.service.js';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard.js';
 import { RbacGuard } from '../../common/guards/rbac.guard.js';
 import { TenantContextInterceptor } from '../../common/interceptors/tenant-context.interceptor.js';
@@ -13,6 +26,8 @@ import {
   UpdateCandidateSchema,
   CandidateQuerySchema,
   TransitionStageSchema,
+  CreateCandidateNoteSchema,
+  IntelligentSearchSchema,
 } from '@hiravo/contracts';
 
 @ApiTags('candidates')
@@ -23,7 +38,9 @@ import {
 export class CandidatesController {
   constructor(
     @Inject(CandidatesService)
-    private readonly candidatesService: CandidatesService
+    private readonly candidatesService: CandidatesService,
+    @Inject(SearchService)
+    private readonly searchService: SearchService
   ) {}
 
   @Get('candidates')
@@ -37,9 +54,20 @@ export class CandidatesController {
     return await this.candidatesService.getCandidates(tenantId, dto);
   }
 
+  @Get('candidates/search')
+  @RequirePermissions(PERMISSIONS.CANDIDATES_READ)
+  @ApiOperation({ summary: 'FTS, trigram fuzzy, and faceted candidate search' })
+  async searchCandidates(
+    @CurrentTenant() tenantId: string,
+    @Query() query: unknown
+  ) {
+    const dto = IntelligentSearchSchema.parse(query);
+    return await this.searchService.searchCandidates(tenantId, dto);
+  }
+
   @Get('candidates/:id')
   @RequirePermissions(PERMISSIONS.CANDIDATES_READ)
-  @ApiOperation({ summary: 'Get candidate profile, applications, and GDPR consents' })
+  @ApiOperation({ summary: 'Get candidate profile, applications, notes, activity, and GDPR consents' })
   async getCandidateById(
     @CurrentTenant() tenantId: string,
     @Param('id') id: string
@@ -70,6 +98,41 @@ export class CandidatesController {
   ) {
     const dto = UpdateCandidateSchema.parse(body);
     return await this.candidatesService.updateCandidate(tenantId, user.sub, id, dto);
+  }
+
+  @Post('candidates/:id/notes')
+  @RequirePermissions(PERMISSIONS.CANDIDATES_UPDATE)
+  @ApiOperation({ summary: 'Add note to candidate with @mentions' })
+  async createCandidateNote(
+    @CurrentTenant() tenantId: string,
+    @CurrentUser() user: { sub: string },
+    @Param('id') candidateId: string,
+    @Body() body: unknown
+  ) {
+    const dto = CreateCandidateNoteSchema.parse(body);
+    return await this.candidatesService.createCandidateNote(tenantId, user.sub, candidateId, dto);
+  }
+
+  @Delete('candidates/:id/notes/:noteId')
+  @RequirePermissions(PERMISSIONS.CANDIDATES_UPDATE)
+  @ApiOperation({ summary: 'Delete a candidate note' })
+  async deleteCandidateNote(
+    @CurrentTenant() tenantId: string,
+    @CurrentUser() user: { sub: string },
+    @Param('id') candidateId: string,
+    @Param('noteId') noteId: string
+  ) {
+    return await this.candidatesService.deleteCandidateNote(tenantId, user.sub, candidateId, noteId);
+  }
+
+  @Get('candidates/:id/activity')
+  @RequirePermissions(PERMISSIONS.CANDIDATES_READ)
+  @ApiOperation({ summary: 'Get candidate activity timeline' })
+  async getCandidateActivity(
+    @CurrentTenant() tenantId: string,
+    @Param('id') candidateId: string
+  ) {
+    return await this.candidatesService.getCandidateActivity(tenantId, candidateId);
   }
 
   @Get('applications/:id')

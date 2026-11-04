@@ -272,18 +272,34 @@ export async function runSeeds() {
     // 12. Seed Candidate & Application for John Doe
     const candidateId = '91111111-1111-4111-f111-111111111111';
     await client.query(
-      `INSERT INTO candidates (id, tenant_id, first_name, last_name, email, phone, location, tags, source)
-       VALUES ($1, $2, 'John', 'Doe', 'john.doe@example.com', '+1-555-0199', 'San Francisco, CA', '["typescript", "react"]'::jsonb, 'careers_portal')
-       ON CONFLICT (tenant_id, email) DO UPDATE SET first_name = EXCLUDED.first_name`,
+      `INSERT INTO candidates (
+        id, tenant_id, first_name, last_name, email, phone, location, tags, source, skills, employment_history, education
+       )
+       VALUES ($1, $2, 'John', 'Doe', 'john.doe@example.com', '+1-555-0199', 'San Francisco, CA', '["typescript", "react", "senior"]'::jsonb, 'careers_portal',
+        '["TypeScript", "React", "Node.js", "PostgreSQL", "GraphQL"]'::jsonb,
+        '[{"title": "Staff Engineer", "company": "Tech Leaders Inc", "startDate": "2021-01", "isCurrent": true, "description": "Led core platform engineering."}]'::jsonb,
+        '[{"institution": "UC Berkeley", "degree": "B.S. Computer Science", "graduationYear": 2018}]'::jsonb
+       )
+       ON CONFLICT (tenant_id, email) DO UPDATE SET 
+         first_name = EXCLUDED.first_name,
+         skills = EXCLUDED.skills,
+         employment_history = EXCLUDED.employment_history,
+         education = EXCLUDED.education,
+         is_merged = false,
+         merged_into_candidate_id = NULL`,
       [candidateId, acmeId]
     );
 
     const applicationId = '92222222-2222-4222-f222-222222222222';
     await client.query(
-      `INSERT INTO applications (id, tenant_id, candidate_id, job_id, current_stage_id, status)
-       VALUES ($1, $2, $3, $4, $5, 'active')
-       ON CONFLICT (id) DO NOTHING`,
-      [applicationId, acmeId, candidateId, job.id, stages[1].id]
+      `INSERT INTO applications (id, tenant_id, candidate_id, job_id, current_stage_id, status, assigned_recruiter_id, version)
+       VALUES ($1, $2, $3, $4, $5, 'active', $6, 1)
+       ON CONFLICT (id) DO UPDATE SET 
+         current_stage_id = EXCLUDED.current_stage_id,
+         status = 'active',
+         assigned_recruiter_id = EXCLUDED.assigned_recruiter_id,
+         version = 1`,
+      [applicationId, acmeId, candidateId, job.id, stages[1].id, SEED_DATA.users.recruiter.id]
     );
 
     // 13. Seed Resume Attachment
@@ -301,6 +317,49 @@ export async function runSeeds() {
        VALUES ($1, $2, 'data_processing', true, 'v1.0', '127.0.0.1')
        ON CONFLICT DO NOTHING`,
       [acmeId, candidateId]
+    );
+
+    // 15. Seed Candidate Notes
+    await client.query(
+      `INSERT INTO candidate_notes (tenant_id, candidate_id, author_user_id, content, is_private, mentions)
+       VALUES ($1, $2, $3, 'Spoke with John briefly during recruiter screen. Excellent React and TypeScript experience. Tagging @admin@acme.com for review.', false, $4::jsonb)
+       ON CONFLICT DO NOTHING`,
+      [acmeId, candidateId, SEED_DATA.users.recruiter.id, JSON.stringify([SEED_DATA.users.companyAdmin.id])]
+    );
+
+    // 16. Seed Candidate Activity
+    await client.query(
+      `INSERT INTO candidate_activity (tenant_id, candidate_id, application_id, actor_id, actor_type, action, metadata)
+       VALUES 
+        ($1, $2, $3, $4, 'candidate', 'application_submitted', '{"source": "careers_portal"}'::jsonb),
+        ($1, $2, $3, $5, 'user', 'stage_changed', '{"fromStage": "Sourced", "toStage": "Applied"}'::jsonb)
+       ON CONFLICT DO NOTHING`,
+      [acmeId, candidateId, applicationId, null, SEED_DATA.users.recruiter.id]
+    );
+
+    // 17. Seed Duplicate Candidate Pair for Duplicate Detection
+    const duplicateCandidateId = '94444444-4444-4444-f444-444444444444';
+    await client.query(
+      `INSERT INTO candidates (
+        id, tenant_id, first_name, last_name, email, phone, location, tags, source, skills
+       )
+       VALUES ($1, $2, 'Jon', 'Doe', 'jon.doe.alt@example.com', '+1-555-0199', 'San Francisco, CA', '["react"]'::jsonb, 'referral', '["React", "JavaScript"]'::jsonb)
+       ON CONFLICT (tenant_id, email) DO UPDATE SET
+         is_merged = false,
+         merged_into_candidate_id = NULL`,
+      [duplicateCandidateId, acmeId]
+    );
+
+    await client.query(
+      `INSERT INTO candidate_duplicate_matches (
+        tenant_id, primary_candidate_id, duplicate_candidate_id, match_type, confidence_score, match_reasons, status
+       )
+       VALUES ($1, $2, $3, 'exact_phone', 95.00, '["Exact phone match (+1-555-0199)", "High fuzzy name similarity (Jon Doe vs John Doe)"]'::jsonb, 'pending')
+       ON CONFLICT (tenant_id, primary_candidate_id, duplicate_candidate_id) DO UPDATE SET
+         status = 'pending',
+         reviewed_by = NULL,
+         reviewed_at = NULL`,
+      [acmeId, candidateId, duplicateCandidateId]
     );
 
     await client.query('COMMIT');

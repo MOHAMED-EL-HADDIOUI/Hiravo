@@ -300,6 +300,154 @@ export async function runMigrations() {
       CREATE INDEX IF NOT EXISTS gdpr_consents_tenant_candidate_idx ON gdpr_consents(tenant_id, candidate_id);
     `);
 
+    // Phase 3 DDL: Candidate Management, Notes, Activity, Bulk Operations, Duplicate Detection, Resume Parsing, Search
+    await client.query(`
+      -- Alter existing candidates table
+      ALTER TABLE candidates ADD COLUMN IF NOT EXISTS employment_history JSONB NOT NULL DEFAULT '[]'::jsonb;
+      ALTER TABLE candidates ADD COLUMN IF NOT EXISTS education JSONB NOT NULL DEFAULT '[]'::jsonb;
+      ALTER TABLE candidates ADD COLUMN IF NOT EXISTS skills JSONB NOT NULL DEFAULT '[]'::jsonb;
+      ALTER TABLE candidates ADD COLUMN IF NOT EXISTS search_document tsvector;
+      ALTER TABLE candidates ADD COLUMN IF NOT EXISTS is_merged BOOLEAN NOT NULL DEFAULT false;
+      ALTER TABLE candidates ADD COLUMN IF NOT EXISTS merged_into_candidate_id UUID REFERENCES candidates(id) ON DELETE SET NULL;
+
+      CREATE INDEX IF NOT EXISTS candidates_tenant_is_merged_idx ON candidates(tenant_id, is_merged);
+      CREATE INDEX IF NOT EXISTS candidates_search_document_idx ON candidates USING gin(search_document);
+      CREATE INDEX IF NOT EXISTS candidates_trgm_name_idx ON candidates USING gin((first_name || ' ' || last_name) gin_trgm_ops);
+
+      -- Alter existing applications table
+      ALTER TABLE applications ADD COLUMN IF NOT EXISTS version INTEGER NOT NULL DEFAULT 1;
+      ALTER TABLE applications ADD COLUMN IF NOT EXISTS assigned_recruiter_id UUID REFERENCES users(id) ON DELETE SET NULL;
+      ALTER TABLE applications ADD COLUMN IF NOT EXISTS is_archived BOOLEAN NOT NULL DEFAULT false;
+
+      CREATE INDEX IF NOT EXISTS applications_tenant_recruiter_idx ON applications(tenant_id, assigned_recruiter_id);
+      CREATE INDEX IF NOT EXISTS applications_tenant_is_archived_idx ON applications(tenant_id, is_archived);
+
+      -- Candidate Notes
+      CREATE TABLE IF NOT EXISTS candidate_notes (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+        candidate_id UUID NOT NULL REFERENCES candidates(id) ON DELETE CASCADE,
+        author_user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        content TEXT NOT NULL,
+        is_private BOOLEAN NOT NULL DEFAULT false,
+        mentions JSONB NOT NULL DEFAULT '[]'::jsonb,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      CREATE INDEX IF NOT EXISTS candidate_notes_tenant_candidate_idx ON candidate_notes(tenant_id, candidate_id);
+      CREATE INDEX IF NOT EXISTS candidate_notes_tenant_author_idx ON candidate_notes(tenant_id, author_user_id);
+
+      -- Candidate Activity Timeline
+      CREATE TABLE IF NOT EXISTS candidate_activity (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+        candidate_id UUID NOT NULL REFERENCES candidates(id) ON DELETE CASCADE,
+        application_id UUID REFERENCES applications(id) ON DELETE SET NULL,
+        actor_id UUID REFERENCES users(id) ON DELETE SET NULL,
+        actor_type VARCHAR(32) NOT NULL DEFAULT 'user',
+        action VARCHAR(64) NOT NULL,
+        metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      CREATE INDEX IF NOT EXISTS candidate_activity_tenant_candidate_idx ON candidate_activity(tenant_id, candidate_id, created_at);
+      CREATE INDEX IF NOT EXISTS candidate_activity_tenant_app_idx ON candidate_activity(tenant_id, application_id);
+
+      -- Bulk Operations Tracking
+      CREATE TABLE IF NOT EXISTS bulk_operations (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+        action_type VARCHAR(64) NOT NULL,
+        actor_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        status VARCHAR(32) NOT NULL DEFAULT 'pending',
+        total_count INTEGER NOT NULL DEFAULT 0,
+        processed_count INTEGER NOT NULL DEFAULT 0,
+        failure_count INTEGER NOT NULL DEFAULT 0,
+        parameters JSONB NOT NULL DEFAULT '{}'::jsonb,
+        errors JSONB NOT NULL DEFAULT '[]'::jsonb,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        completed_at TIMESTAMPTZ
+      );
+      CREATE INDEX IF NOT EXISTS bulk_operations_tenant_status_idx ON bulk_operations(tenant_id, status, created_at);
+
+      -- Candidate Duplicate Matches
+      CREATE TABLE IF NOT EXISTS candidate_duplicate_matches (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+        primary_candidate_id UUID NOT NULL REFERENCES candidates(id) ON DELETE CASCADE,
+        duplicate_candidate_id UUID NOT NULL REFERENCES candidates(id) ON DELETE CASCADE,
+        match_type VARCHAR(32) NOT NULL,
+        confidence_score NUMERIC(5, 2) NOT NULL,
+        match_reasons JSONB NOT NULL DEFAULT '[]'::jsonb,
+        status VARCHAR(32) NOT NULL DEFAULT 'pending',
+        reviewed_by UUID REFERENCES users(id) ON DELETE SET NULL,
+        reviewed_at TIMESTAMPTZ,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        CONSTRAINT uq_candidate_duplicate_pair UNIQUE(tenant_id, primary_candidate_id, duplicate_candidate_id)
+      );
+      CREATE INDEX IF NOT EXISTS candidate_duplicate_tenant_status_idx ON candidate_duplicate_matches(tenant_id, status);
+      CREATE INDEX IF NOT EXISTS candidate_duplicate_primary_idx ON candidate_duplicate_matches(tenant_id, primary_candidate_id);
+
+      -- Candidate Merge History (Immutable audit snapshot of merged records)
+      CREATE TABLE IF NOT EXISTS candidate_merge_history (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+        surviving_candidate_id UUID NOT NULL REFERENCES candidates(id) ON DELETE CASCADE,
+        merged_candidate_id UUID NOT NULL REFERENCES candidates(id) ON DELETE CASCADE,
+        merged_by UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        snapshot JSONB NOT NULL DEFAULT '{}'::jsonb,
+        merged_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      CREATE INDEX IF NOT EXISTS candidate_merge_surviving_idx ON candidate_merge_history(tenant_id, surviving_candidate_id);
+      CREATE INDEX IF NOT EXISTS candidate_merge_merged_idx ON candidate_merge_history(tenant_id, merged_candidate_id);
+
+      -- Resume Extractions
+      CREATE TABLE IF NOT EXISTS resume_extractions (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+        attachment_id UUID NOT NULL REFERENCES attachments(id) ON DELETE CASCADE,
+        candidate_id UUID NOT NULL REFERENCES candidates(id) ON DELETE CASCADE,
+        parser_version VARCHAR(32) NOT NULL DEFAULT 'v1.0',
+        status VARCHAR(32) NOT NULL DEFAULT 'pending',
+        raw_text TEXT,
+        parsed_data JSONB NOT NULL DEFAULT '{}'::jsonb,
+        is_verified BOOLEAN NOT NULL DEFAULT false,
+        failure_reason TEXT,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      CREATE INDEX IF NOT EXISTS resume_extractions_tenant_candidate_idx ON resume_extractions(tenant_id, candidate_id);
+      CREATE INDEX IF NOT EXISTS resume_extractions_tenant_attachment_idx ON resume_extractions(tenant_id, attachment_id);
+
+      -- Candidate Embeddings (Vector Search)
+      CREATE TABLE IF NOT EXISTS candidate_embeddings (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+        candidate_id UUID NOT NULL REFERENCES candidates(id) ON DELETE CASCADE,
+        embedding_model VARCHAR(64) NOT NULL DEFAULT 'text-embedding-3-small',
+        vector_dimensions INTEGER NOT NULL DEFAULT 1536,
+        embedding vector(1536),
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      CREATE INDEX IF NOT EXISTS candidate_embeddings_tenant_candidate_idx ON candidate_embeddings(tenant_id, candidate_id);
+
+      -- Candidate search document trigger
+      CREATE OR REPLACE FUNCTION update_candidate_search_document()
+      RETURNS trigger AS $$
+      BEGIN
+        NEW.search_document :=
+          setweight(to_tsvector('english', coalesce(NEW.first_name, '') || ' ' || coalesce(NEW.last_name, '')), 'A') ||
+          setweight(to_tsvector('english', coalesce(NEW.email, '') || ' ' || coalesce(NEW.location, '')), 'B') ||
+          setweight(to_tsvector('english', coalesce(NEW.skills::text, '')), 'C');
+        RETURN NEW;
+      END;
+      $$ LANGUAGE plpgsql;
+
+      DROP TRIGGER IF EXISTS trg_candidate_search_document ON candidates;
+      CREATE TRIGGER trg_candidate_search_document
+      BEFORE INSERT OR UPDATE OF first_name, last_name, email, location, skills ON candidates
+      FOR EACH ROW EXECUTE FUNCTION update_candidate_search_document();
+    `);
+
     // 2. Row-Level Security Enable & Force on all tenant-owned tables
     const rlsTables = [
       'tenant_domains',
@@ -321,6 +469,14 @@ export async function runMigrations() {
       'applications',
       'attachments',
       'gdpr_consents',
+      // Phase 3 tables
+      'candidate_notes',
+      'candidate_activity',
+      'bulk_operations',
+      'candidate_duplicate_matches',
+      'candidate_merge_history',
+      'resume_extractions',
+      'candidate_embeddings',
     ];
 
     for (const table of rlsTables) {
@@ -359,6 +515,14 @@ export async function runMigrations() {
       'applications',
       'attachments',
       'gdpr_consents',
+      // Phase 3 tables
+      'candidate_notes',
+      'candidate_activity',
+      'bulk_operations',
+      'candidate_duplicate_matches',
+      'candidate_merge_history',
+      'resume_extractions',
+      'candidate_embeddings',
     ];
 
     for (const table of standardTables) {
