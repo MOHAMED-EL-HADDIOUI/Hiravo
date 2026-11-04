@@ -104,6 +104,23 @@ export const SEED_DATA = {
       requirementsHtml: '<p>5+ years experience with TypeScript, Node.js, and PostgreSQL.</p>',
     },
   },
+  interviews: {
+    roundTechnical: {
+      id: 'e1111111-1111-4111-a111-111111111111',
+      name: 'Technical Deep Dive',
+    },
+    kitEngineering: {
+      id: 'e2222222-2222-4222-a222-222222222222',
+      name: 'Full Stack Engineering Assessment Kit',
+    },
+    johnDoeInterview: {
+      id: 'e3333333-3333-4333-a333-333333333333',
+      title: 'Technical Interview: John Doe',
+    },
+    johnDoeEvaluation: {
+      id: 'e4444444-4444-4444-a444-444444444444',
+    },
+  },
 };
 
 export async function runSeeds() {
@@ -361,6 +378,98 @@ export async function runSeeds() {
          reviewed_at = NULL`,
       [acmeId, candidateId, duplicateCandidateId]
     );
+
+    // 18. Seed Phase 4: Interview Rounds
+    const roundId = SEED_DATA.interviews.roundTechnical.id;
+    await client.query(
+      `INSERT INTO interview_rounds (id, tenant_id, job_id, name, description, round_order, interview_type, default_duration_minutes, is_feedback_mandatory, evaluation_criteria)
+       VALUES ($1, $2, $3, $4, 'In-depth coding, architecture and problem solving round.', 2, 'remote', 60, true, '["Technical Accuracy", "System Design", "Problem Solving", "Communication"]'::jsonb)
+       ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name`,
+      [roundId, acmeId, job.id, SEED_DATA.interviews.roundTechnical.name]
+    );
+
+    // 19. Seed Interview Kit with Questions and Version Snapshot
+    const kitId = SEED_DATA.interviews.kitEngineering.id;
+    await client.query(
+      `INSERT INTO interview_kits (id, tenant_id, name, description, objectives, instructions, version)
+       VALUES ($1, $2, $3, 'Standard evaluation kit for Full Stack Engineers', 'Evaluate technical depth in TypeScript, backend scalable systems, and architecture design.', 'Ask structured questions, evaluate against competency rubrics, and record written observations.', 1)
+       ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name`,
+      [kitId, acmeId, SEED_DATA.interviews.kitEngineering.name]
+    );
+
+    const question1Id = 'f1111111-1111-4111-b111-111111111111';
+    const question2Id = 'f2222222-2222-4222-b222-222222222222';
+    await client.query(
+      `INSERT INTO interview_questions (id, tenant_id, kit_id, question_text, question_type, competency_category, expected_evidence, display_order, is_required)
+       VALUES 
+        ($1, $2, $3, 'Design an event-driven notification service handling 10k events/sec. How do you handle idempotency?', 'competency', 'technical', 'Mentions outbox pattern, unique deduplication keys, and distributed locks.', 1, true),
+        ($4, $2, $3, 'Rate candidate depth in TypeScript generics and strict type-safety.', 'rating', 'technical', 'Demonstrates advanced type narrowing and utility types.', 2, true)
+       ON CONFLICT (id) DO NOTHING`,
+      [question1Id, acmeId, kitId, question2Id]
+    );
+
+    const kitVersionId = 'f3333333-3333-4333-b333-333333333333';
+    await client.query(
+      `INSERT INTO interview_kit_versions (id, tenant_id, kit_id, version, snapshot)
+       VALUES ($1, $2, $3, 1, '{"name": "Full Stack Engineering Assessment Kit", "questions": [{"text": "Design an event-driven notification service", "category": "technical"}]}'::jsonb)
+       ON CONFLICT (tenant_id, kit_id, version) DO NOTHING`,
+      [kitVersionId, acmeId, kitId]
+    );
+
+    // 20. Seed Interview Appointment for John Doe
+    const interviewId = SEED_DATA.interviews.johnDoeInterview.id;
+    const now = new Date();
+    const startTime = new Date(now.getTime() + 24 * 60 * 60 * 1000); // Tomorrow
+    const endTime = new Date(startTime.getTime() + 60 * 60 * 1000);
+    const invitationToken = 'seed-john-doe-invite-token';
+
+    await client.query(
+      `INSERT INTO interviews (
+        id, tenant_id, application_id, candidate_id, job_id, round_id, kit_id, kit_version_id,
+        title, interview_type, status, start_time, end_time, timezone, location, invitation_token, version, created_by
+       )
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'remote', 'scheduled', $10, $11, 'UTC', 'https://meet.hiravo.com/acme-interview-123', $12, 1, $13)
+       ON CONFLICT (id) DO UPDATE SET 
+         status = 'scheduled',
+         version = 1,
+         start_time = EXCLUDED.start_time,
+         end_time = EXCLUDED.end_time`,
+      [
+        interviewId,
+        acmeId,
+        applicationId,
+        candidateId,
+        job.id,
+        roundId,
+        kitId,
+        kitVersionId,
+        SEED_DATA.interviews.johnDoeInterview.title,
+        startTime.toISOString(),
+        endTime.toISOString(),
+        invitationToken,
+        SEED_DATA.users.recruiter.id,
+      ]
+    );
+
+    // 21. Seed Interview Participants (Bob Recruiter as lead, Ian Interviewer as interviewer)
+    await client.query(
+      `INSERT INTO interview_participants (id, tenant_id, interview_id, user_id, role, is_required, accepted_status)
+       VALUES 
+        ('f4444444-4444-4444-b444-444444444444', $1, $2, $3, 'lead', true, 'accepted'),
+        ('f5555555-5555-4555-b555-555555555555', $1, $2, $4, 'interviewer', true, 'pending')
+       ON CONFLICT (tenant_id, interview_id, user_id) DO NOTHING`,
+      [acmeId, interviewId, SEED_DATA.users.recruiter.id, SEED_DATA.users.interviewer.id]
+    );
+
+    // 22. Seed Interviewer Availability for Ian Interviewer (Mon-Fri 09:00-17:00)
+    for (let day = 1; day <= 5; day++) {
+      await client.query(
+        `INSERT INTO interviewer_availability (tenant_id, user_id, day_of_week, start_time_minutes, end_time_minutes, timezone, is_active)
+         VALUES ($1, $2, $3, 540, 1020, 'UTC', true)
+         ON CONFLICT DO NOTHING`,
+        [acmeId, SEED_DATA.users.interviewer.id, day]
+      );
+    }
 
     await client.query('COMMIT');
     console.log('✅ Hiravo seed data loaded successfully.');

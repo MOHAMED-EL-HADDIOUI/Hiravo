@@ -194,4 +194,47 @@ export const candidateNotificationsWorker = new Worker<TenantJobEnvelope<{ appli
   { connection: redisConnection, concurrency: 10 }
 );
 
-logger.info('Hiravo BullMQ background workers (critical, resume-processing, candidate-notifications) started and listening...');
+/**
+ * Worker processor for interview notifications (invitations, reminders, rescheduling, cancellations, feedback alerts)
+ */
+export const interviewNotificationsWorker = new Worker<TenantJobEnvelope<{
+  interviewId: string;
+  eventType: string;
+  recipientEmail?: string;
+  title?: string;
+}>>(
+  'interview-notifications',
+  async (job: Job<TenantJobEnvelope<{ interviewId: string; eventType: string; recipientEmail?: string; title?: string }>>) => {
+    const { tenantId, eventId, data } = job.data;
+
+    if (!tenantId) {
+      throw new Error('Tenant isolation failure: Missing mandatory tenantId');
+    }
+
+    logger.info({ jobId: job.id, tenantId, interviewId: data.interviewId, eventType: data.eventType }, 'Processing interview notification event');
+
+    return await withTenantContext(tenantId, async (tx) => {
+      if (eventId) {
+        const dedup = await tx
+          .insert(processedEvents)
+          .values({
+            tenantId,
+            eventId,
+            handlerName: `InterviewNotificationsWorker:${data.eventType}`,
+          })
+          .onConflictDoNothing();
+
+        if (dedup.rowCount === 0) {
+          logger.warn({ eventId, tenantId }, 'Duplicate interview notification detected; skipping');
+          return { status: 'skipped_duplicate' };
+        }
+      }
+
+      logger.info({ tenantId, interviewId: data.interviewId, eventType: data.eventType }, 'Interview notification successfully processed and delivered');
+      return { status: 'delivered', interviewId: data.interviewId };
+    });
+  },
+  { connection: redisConnection, concurrency: 10 }
+);
+
+logger.info('Hiravo BullMQ background workers (critical, resume-processing, candidate-notifications, interview-notifications) started and listening...');

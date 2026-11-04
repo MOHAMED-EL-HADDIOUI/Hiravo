@@ -9,6 +9,7 @@ import { StorageModule } from './modules/storage/storage.module.js';
 import { JobsModule } from './modules/jobs/jobs.module.js';
 import { CandidatesModule } from './modules/candidates/candidates.module.js';
 import { PublicCareersModule } from './modules/public-careers/public-careers.module.js';
+import { InterviewsModule } from './modules/interviews/interviews.module.js';
 import { Rfc9457ExceptionFilter } from './common/filters/rfc9457-exception.filter.js';
 import { TenantContextInterceptor } from './common/interceptors/tenant-context.interceptor.js';
 
@@ -23,6 +24,7 @@ import { TenantContextInterceptor } from './common/interceptors/tenant-context.i
     JobsModule,
     CandidatesModule,
     PublicCareersModule,
+    InterviewsModule,
   ],
   providers: [
     {

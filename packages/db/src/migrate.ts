@@ -446,6 +446,174 @@ export async function runMigrations() {
       CREATE TRIGGER trg_candidate_search_document
       BEFORE INSERT OR UPDATE OF first_name, last_name, email, location, skills ON candidates
       FOR EACH ROW EXECUTE FUNCTION update_candidate_search_document();
+
+      -- Phase 4 DDL: Interview Management, Rounds, Kits, Scorecards & Decisions
+      CREATE TABLE IF NOT EXISTS interview_rounds (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+        job_id UUID REFERENCES jobs(id) ON DELETE CASCADE,
+        name VARCHAR(100) NOT NULL,
+        description TEXT,
+        round_order INTEGER NOT NULL DEFAULT 1,
+        interview_type VARCHAR(32) NOT NULL DEFAULT 'remote',
+        default_duration_minutes INTEGER NOT NULL DEFAULT 45,
+        is_feedback_mandatory BOOLEAN NOT NULL DEFAULT true,
+        evaluation_criteria JSONB NOT NULL DEFAULT '[]'::jsonb,
+        passing_requirements TEXT,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      CREATE INDEX IF NOT EXISTS interview_rounds_tenant_job_idx ON interview_rounds(tenant_id, job_id);
+      CREATE INDEX IF NOT EXISTS interview_rounds_tenant_order_idx ON interview_rounds(tenant_id, round_order);
+
+      CREATE TABLE IF NOT EXISTS interview_kits (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+        name VARCHAR(150) NOT NULL,
+        description TEXT,
+        objectives TEXT,
+        instructions TEXT,
+        version INTEGER NOT NULL DEFAULT 1,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      CREATE INDEX IF NOT EXISTS interview_kits_tenant_name_idx ON interview_kits(tenant_id, name);
+
+      CREATE TABLE IF NOT EXISTS interview_kit_versions (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+        kit_id UUID NOT NULL REFERENCES interview_kits(id) ON DELETE CASCADE,
+        version INTEGER NOT NULL,
+        snapshot JSONB NOT NULL DEFAULT '{}'::jsonb,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        CONSTRAINT uq_kit_version_tenant_kit_ver UNIQUE(tenant_id, kit_id, version)
+      );
+      CREATE INDEX IF NOT EXISTS interview_kit_versions_tenant_kit_idx ON interview_kit_versions(tenant_id, kit_id);
+
+      CREATE TABLE IF NOT EXISTS interview_questions (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+        kit_id UUID NOT NULL REFERENCES interview_kits(id) ON DELETE CASCADE,
+        question_text TEXT NOT NULL,
+        question_type VARCHAR(32) NOT NULL DEFAULT 'free_text',
+        competency_category VARCHAR(100) NOT NULL DEFAULT 'technical',
+        expected_evidence TEXT,
+        options JSONB NOT NULL DEFAULT '[]'::jsonb,
+        display_order INTEGER NOT NULL DEFAULT 0,
+        is_required BOOLEAN NOT NULL DEFAULT true,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      CREATE INDEX IF NOT EXISTS interview_questions_tenant_kit_idx ON interview_questions(tenant_id, kit_id);
+
+      CREATE TABLE IF NOT EXISTS interviews (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+        application_id UUID NOT NULL REFERENCES applications(id) ON DELETE CASCADE,
+        candidate_id UUID NOT NULL REFERENCES candidates(id) ON DELETE CASCADE,
+        job_id UUID NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,
+        round_id UUID REFERENCES interview_rounds(id) ON DELETE SET NULL,
+        kit_id UUID REFERENCES interview_kits(id) ON DELETE SET NULL,
+        kit_version_id UUID REFERENCES interview_kit_versions(id) ON DELETE SET NULL,
+        title VARCHAR(200) NOT NULL,
+        interview_type VARCHAR(32) NOT NULL DEFAULT 'remote',
+        status VARCHAR(32) NOT NULL DEFAULT 'scheduled',
+        start_time TIMESTAMPTZ NOT NULL,
+        end_time TIMESTAMPTZ NOT NULL,
+        timezone VARCHAR(64) NOT NULL DEFAULT 'UTC',
+        location TEXT,
+        meeting_details JSONB NOT NULL DEFAULT '{}'::jsonb,
+        cancellation_reason TEXT,
+        invitation_token VARCHAR(128) UNIQUE,
+        token_expires_at TIMESTAMPTZ,
+        candidate_confirmed_at TIMESTAMPTZ,
+        candidate_reschedule_requested_at TIMESTAMPTZ,
+        candidate_reschedule_reason TEXT,
+        version INTEGER NOT NULL DEFAULT 1,
+        created_by UUID REFERENCES users(id) ON DELETE SET NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      CREATE INDEX IF NOT EXISTS interviews_tenant_app_idx ON interviews(tenant_id, application_id);
+      CREATE INDEX IF NOT EXISTS interviews_tenant_cand_idx ON interviews(tenant_id, candidate_id);
+      CREATE INDEX IF NOT EXISTS interviews_tenant_job_idx ON interviews(tenant_id, job_id);
+      CREATE INDEX IF NOT EXISTS interviews_tenant_time_idx ON interviews(tenant_id, start_time, end_time);
+      CREATE INDEX IF NOT EXISTS interviews_tenant_status_idx ON interviews(tenant_id, status);
+
+      CREATE TABLE IF NOT EXISTS interview_participants (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+        interview_id UUID NOT NULL REFERENCES interviews(id) ON DELETE CASCADE,
+        user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        role VARCHAR(32) NOT NULL DEFAULT 'interviewer',
+        is_required BOOLEAN NOT NULL DEFAULT true,
+        accepted_status VARCHAR(32) NOT NULL DEFAULT 'pending',
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        CONSTRAINT uq_interview_participant UNIQUE(tenant_id, interview_id, user_id)
+      );
+      CREATE INDEX IF NOT EXISTS interview_participants_tenant_user_idx ON interview_participants(tenant_id, user_id);
+
+      CREATE TABLE IF NOT EXISTS interviewer_availability (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+        user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        day_of_week INTEGER NOT NULL,
+        start_time_minutes INTEGER NOT NULL,
+        end_time_minutes INTEGER NOT NULL,
+        timezone VARCHAR(64) NOT NULL DEFAULT 'UTC',
+        is_active BOOLEAN NOT NULL DEFAULT true,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      CREATE INDEX IF NOT EXISTS interviewer_avail_tenant_user_idx ON interviewer_availability(tenant_id, user_id);
+
+      CREATE TABLE IF NOT EXISTS interview_evaluations (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+        interview_id UUID NOT NULL REFERENCES interviews(id) ON DELETE CASCADE,
+        candidate_id UUID NOT NULL REFERENCES candidates(id) ON DELETE CASCADE,
+        application_id UUID NOT NULL REFERENCES applications(id) ON DELETE CASCADE,
+        interviewer_user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        status VARCHAR(32) NOT NULL DEFAULT 'draft',
+        overall_recommendation VARCHAR(32),
+        general_notes TEXT,
+        private_notes TEXT,
+        strengths TEXT,
+        areas_for_improvement TEXT,
+        submitted_at TIMESTAMPTZ,
+        version INTEGER NOT NULL DEFAULT 1,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        CONSTRAINT uq_interview_evaluation_interviewer UNIQUE(tenant_id, interview_id, interviewer_user_id)
+      );
+      CREATE INDEX IF NOT EXISTS interview_eval_tenant_app_idx ON interview_evaluations(tenant_id, application_id);
+      CREATE INDEX IF NOT EXISTS interview_eval_tenant_user_idx ON interview_evaluations(tenant_id, interviewer_user_id);
+
+      CREATE TABLE IF NOT EXISTS interview_evaluation_scores (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+        evaluation_id UUID NOT NULL REFERENCES interview_evaluations(id) ON DELETE CASCADE,
+        question_id UUID REFERENCES interview_questions(id) ON DELETE SET NULL,
+        competency_category VARCHAR(100) NOT NULL,
+        rating_numeric INTEGER,
+        rating_text VARCHAR(32),
+        observations TEXT,
+        evidence TEXT,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      CREATE INDEX IF NOT EXISTS interview_eval_scores_tenant_eval_idx ON interview_evaluation_scores(tenant_id, evaluation_id);
+
+      CREATE TABLE IF NOT EXISTS interview_decisions (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+        application_id UUID NOT NULL REFERENCES applications(id) ON DELETE CASCADE,
+        decided_by UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        decision VARCHAR(32) NOT NULL,
+        decision_notes TEXT,
+        next_stage_id UUID REFERENCES job_stages(id) ON DELETE SET NULL,
+        rejection_reason TEXT,
+        decided_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      CREATE INDEX IF NOT EXISTS interview_decisions_tenant_app_idx ON interview_decisions(tenant_id, application_id);
     `);
 
     // 2. Row-Level Security Enable & Force on all tenant-owned tables
@@ -477,6 +645,17 @@ export async function runMigrations() {
       'candidate_merge_history',
       'resume_extractions',
       'candidate_embeddings',
+      // Phase 4 tables
+      'interview_rounds',
+      'interview_kits',
+      'interview_kit_versions',
+      'interview_questions',
+      'interviews',
+      'interview_participants',
+      'interviewer_availability',
+      'interview_evaluations',
+      'interview_evaluation_scores',
+      'interview_decisions',
     ];
 
     for (const table of rlsTables) {
@@ -523,6 +702,17 @@ export async function runMigrations() {
       'candidate_merge_history',
       'resume_extractions',
       'candidate_embeddings',
+      // Phase 4 tables
+      'interview_rounds',
+      'interview_kits',
+      'interview_kit_versions',
+      'interview_questions',
+      'interviews',
+      'interview_participants',
+      'interviewer_availability',
+      'interview_evaluations',
+      'interview_evaluation_scores',
+      'interview_decisions',
     ];
 
     for (const table of standardTables) {

@@ -17,6 +17,11 @@ import {
   candidateDuplicateMatches,
   resumeExtractions,
   candidateEmbeddings,
+  interviews,
+  interviewRounds,
+  interviewKits,
+  interviewEvaluations,
+  interviewDecisions,
 } from '../src/schema/index.js';
 import { eq, sql } from 'drizzle-orm';
 import { ROLES, hasPermission, PERMISSIONS } from '@hiravo/permissions';
@@ -376,6 +381,71 @@ describe('Mandatory Security & Isolation Integration Tests (PostgreSQL RLS)', ()
           actionType: 'reject',
           actorId: SEED_DATA.users.recruiter.id,
           status: 'pending',
+        });
+      })
+    ).rejects.toThrow();
+  });
+
+  it('14. Phase 4 RLS: Interviews, rounds, kits, evaluations, and decisions are strictly tenant-isolated', async () => {
+    // Acme can read Acme's seeded interviews, rounds, and kits
+    const acmeInterviews = await withTenantContext(acmeId, async (tx) => {
+      return await tx.select().from(interviews);
+    });
+    expect(acmeInterviews.length).toBeGreaterThan(0);
+    expect(acmeInterviews.every((i) => i.tenantId === acmeId)).toBe(true);
+
+    const acmeRounds = await withTenantContext(acmeId, async (tx) => {
+      return await tx.select().from(interviewRounds);
+    });
+    expect(acmeRounds.length).toBeGreaterThan(0);
+    expect(acmeRounds.every((r) => r.tenantId === acmeId)).toBe(true);
+
+    const acmeKits = await withTenantContext(acmeId, async (tx) => {
+      return await tx.select().from(interviewKits);
+    });
+    expect(acmeKits.length).toBeGreaterThan(0);
+    expect(acmeKits.every((k) => k.tenantId === acmeId)).toBe(true);
+
+    // TechCorp context CANNOT see Acme's interviews, rounds, or kits
+    const techInterviews = await withTenantContext(techcorpId, async (tx) => {
+      return await tx.select().from(interviews);
+    });
+    expect(techInterviews.length).toBe(0);
+
+    const techRounds = await withTenantContext(techcorpId, async (tx) => {
+      return await tx.select().from(interviewRounds);
+    });
+    expect(techRounds.length).toBe(0);
+
+    const techKits = await withTenantContext(techcorpId, async (tx) => {
+      return await tx.select().from(interviewKits);
+    });
+    expect(techKits.length).toBe(0);
+
+    // Attempting to spoof insert interview under Acme for TechCorp must fail RLS WITH CHECK policy
+    await expect(
+      withTenantContext(acmeId, async (tx) => {
+        await tx.insert(interviews).values({
+          tenantId: techcorpId, // Spoofed
+          applicationId: crypto.randomUUID(),
+          title: 'Spoofed Interview',
+          interviewType: 'remote',
+          scheduledStartTime: new Date(),
+          scheduledEndTime: new Date(Date.now() + 3600000),
+          timezone: 'UTC',
+        });
+      })
+    ).rejects.toThrow();
+
+    // Attempting to spoof insert evaluation under Acme for TechCorp must fail RLS WITH CHECK policy
+    await expect(
+      withTenantContext(acmeId, async (tx) => {
+        await tx.insert(interviewEvaluations).values({
+          tenantId: techcorpId, // Spoofed
+          interviewId: acmeInterviews[0].id,
+          interviewerUserId: SEED_DATA.users.recruiter.id,
+          recommendation: 'hire',
+          isDraft: false,
         });
       })
     ).rejects.toThrow();
