@@ -72,6 +72,9 @@ jobs:
       - name: Install Dependencies
         run: npm ci
 
+      - name: Build Monorepo Artifacts
+        run: npm run build
+
       - name: Initialize Database Roles and Extensions
         env:
           DATABASE_MIGRATION_URL: postgres://hiravo_owner:CHANGE-ME-owner-password@localhost:5432/hiravo
