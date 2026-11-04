@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import { db, withTenantContext, appPool, migrationPool } from '../src/client.js';
 import { runMigrations } from '../src/migrate.js';
 import { runSeeds, SEED_DATA } from '../src/seed.js';
-import { memberships, auditLogs, outboxEvents, processedEvents } from '../src/schema/index.js';
+import { memberships, auditLogs, outboxEvents, processedEvents, jobs, candidates, applications } from '../src/schema/index.js';
 import { eq, sql } from 'drizzle-orm';
 import { ROLES, hasPermission, PERMISSIONS } from '@hiravo/permissions';
 
@@ -227,5 +227,99 @@ describe('Mandatory Security & Isolation Integration Tests (PostgreSQL RLS)', ()
 
     // Super Admin has all permissions
     expect(hasPermission(ROLES.SUPER_ADMIN, PERMISSIONS.BILLING_MANAGE)).toBe(true);
+  });
+
+  it('10. Tenant A cannot SELECT Tenant B jobs, candidates, or applications', async () => {
+    // Under Acme context, select jobs and candidates
+    const acmeJobs = await withTenantContext(acmeId, async (tx) => {
+      return await tx.select().from(jobs);
+    });
+    expect(acmeJobs.length).toBeGreaterThan(0);
+    expect(acmeJobs.every((j) => j.tenantId === acmeId)).toBe(true);
+    expect(acmeJobs.some((j) => j.tenantId === techcorpId)).toBe(false);
+
+    const acmeCandidates = await withTenantContext(acmeId, async (tx) => {
+      return await tx.select().from(candidates);
+    });
+    expect(acmeCandidates.length).toBeGreaterThan(0);
+    expect(acmeCandidates.every((c) => c.tenantId === acmeId)).toBe(true);
+    expect(acmeCandidates.some((c) => c.tenantId === techcorpId)).toBe(false);
+
+    // Under TechCorp context, Acme jobs & candidates are completely invisible
+    const techcorpJobs = await withTenantContext(techcorpId, async (tx) => {
+      return await tx.select().from(jobs);
+    });
+    expect(techcorpJobs.every((j) => j.tenantId === techcorpId)).toBe(true);
+    expect(techcorpJobs.some((j) => j.tenantId === acmeId)).toBe(false);
+
+    const techcorpCandidates = await withTenantContext(techcorpId, async (tx) => {
+      return await tx.select().from(candidates);
+    });
+    expect(techcorpCandidates.every((c) => c.tenantId === techcorpId)).toBe(true);
+    expect(techcorpCandidates.some((c) => c.tenantId === acmeId)).toBe(false);
+  });
+
+  it('11. Tenant A cannot INSERT jobs or candidates using Tenant B tenant_id (WITH CHECK)', async () => {
+    // Under Acme context, attempt to insert job with TechCorp's tenantId
+    await expect(
+      withTenantContext(acmeId, async (tx) => {
+        await tx.insert(jobs).values({
+          tenantId: techcorpId, // Spoofed tenant ID
+          title: 'Illicit Engineer',
+          slug: 'illicit-engineer',
+          descriptionHtml: '<p>Spoofed job</p>',
+        });
+      })
+    ).rejects.toThrow();
+
+    // Under Acme context, attempt to insert candidate with TechCorp's tenantId
+    await expect(
+      withTenantContext(acmeId, async (tx) => {
+        await tx.insert(candidates).values({
+          tenantId: techcorpId, // Spoofed tenant ID
+          firstName: 'Evil',
+          lastName: 'Hacker',
+          email: 'evil.hacker@attacker.com',
+        });
+      })
+    ).rejects.toThrow();
+  });
+
+  it('12. Tenant A cannot UPDATE or DELETE Tenant B jobs or candidates', async () => {
+    // Create a job for TechCorp first
+    const techJobId = crypto.randomUUID();
+    const uniqueSlug = `techcorp-lead-architect-${crypto.randomBytes(4).toString('hex')}`;
+    await withTenantContext(techcorpId, async (tx) => {
+      await tx.insert(jobs).values({
+        id: techJobId,
+        tenantId: techcorpId,
+        title: 'TechCorp Lead Architect',
+        slug: uniqueSlug,
+        descriptionHtml: '<p>TechCorp job</p>',
+      });
+    });
+
+    // Under Acme context, attempt to update or delete TechCorp's job
+    const updateRes = await withTenantContext(acmeId, async (tx) => {
+      return await tx
+        .update(jobs)
+        .set({ title: 'Hacked Title' })
+        .where(eq(jobs.id, techJobId));
+    });
+    expect(updateRes.rowCount).toBe(0);
+
+    const deleteRes = await withTenantContext(acmeId, async (tx) => {
+      return await tx
+        .delete(jobs)
+        .where(eq(jobs.id, techJobId));
+    });
+    expect(deleteRes.rowCount).toBe(0);
+
+    // Verify under TechCorp context that job remains unaltered
+    const techJobs = await withTenantContext(techcorpId, async (tx) => {
+      return await tx.select().from(jobs).where(eq(jobs.id, techJobId));
+    });
+    expect(techJobs.length).toBe(1);
+    expect(techJobs[0].title).toBe('TechCorp Lead Architect');
   });
 });

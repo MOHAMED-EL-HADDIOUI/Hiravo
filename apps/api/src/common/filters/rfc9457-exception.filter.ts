@@ -23,15 +23,16 @@ export class Rfc9457ExceptionFilter implements ExceptionFilter {
     let detail = 'An unexpected error occurred processing your request.';
     let invalidParams: { name: string; reason: string }[] | undefined;
 
-    if (exception instanceof ZodError) {
-      status = HttpStatus.UNPROCESSABLE_ENTITY;
-      title = 'Validation Failed';
+    if (exception instanceof ZodError || (exception as any)?.name === 'ZodError') {
+      const zodErr = exception as ZodError;
+      status = HttpStatus.BAD_REQUEST;
+      title = 'Bad Request';
       code = 'VALIDATION_FAILED';
       detail = 'One or more request parameters failed schema validation.';
-      invalidParams = exception.errors.map((e) => ({
+      invalidParams = zodErr.errors?.map((e) => ({
         name: e.path.join('.'),
         reason: e.message,
-      }));
+      })) || [];
     } else if (exception instanceof HttpException) {
       status = exception.getStatus();
       const res = exception.getResponse();

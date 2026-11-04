@@ -7,7 +7,7 @@ export async function runMigrations() {
   try {
     await client.query('BEGIN');
 
-    // 1. Core tables DDL
+    // 1. Core tables DDL (Phase 1)
     await client.query(`
       CREATE TABLE IF NOT EXISTS tenants (
         id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -118,7 +118,189 @@ export async function runMigrations() {
       );
     `);
 
-    // 2. Row-Level Security Enable & Force
+    // Phase 2 DDL: Jobs, Careers, Applications, Candidates, Attachments, GDPR
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS departments (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+        name VARCHAR(100) NOT NULL,
+        code VARCHAR(20),
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      CREATE INDEX IF NOT EXISTS departments_tenant_id_idx ON departments(tenant_id);
+
+      CREATE TABLE IF NOT EXISTS locations (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+        name VARCHAR(100) NOT NULL,
+        city VARCHAR(100),
+        state_province VARCHAR(100),
+        country VARCHAR(2) NOT NULL,
+        is_remote BOOLEAN NOT NULL DEFAULT false,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      CREATE INDEX IF NOT EXISTS locations_tenant_id_idx ON locations(tenant_id);
+
+      CREATE TABLE IF NOT EXISTS custom_field_definitions (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+        entity_type VARCHAR(50) NOT NULL,
+        name VARCHAR(100) NOT NULL,
+        key VARCHAR(50) NOT NULL,
+        field_type VARCHAR(30) NOT NULL,
+        options JSONB,
+        is_required BOOLEAN NOT NULL DEFAULT false,
+        display_order INTEGER NOT NULL DEFAULT 0,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        CONSTRAINT uq_custom_fields_tenant_entity_key UNIQUE(tenant_id, entity_type, key)
+      );
+
+      CREATE TABLE IF NOT EXISTS jobs (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+        title VARCHAR(200) NOT NULL,
+        slug VARCHAR(220) NOT NULL,
+        department_id UUID REFERENCES departments(id) ON DELETE SET NULL,
+        location_id UUID REFERENCES locations(id) ON DELETE SET NULL,
+        employment_type VARCHAR(30) NOT NULL DEFAULT 'full_time',
+        remote_policy VARCHAR(30) NOT NULL DEFAULT 'remote',
+        experience_level VARCHAR(30) NOT NULL DEFAULT 'mid',
+        salary_currency VARCHAR(3) NOT NULL DEFAULT 'USD',
+        salary_min NUMERIC(12, 2),
+        salary_max NUMERIC(12, 2),
+        salary_is_public BOOLEAN NOT NULL DEFAULT false,
+        description_html TEXT NOT NULL,
+        requirements_html TEXT,
+        status VARCHAR(30) NOT NULL DEFAULT 'draft',
+        published_at TIMESTAMPTZ,
+        closed_at TIMESTAMPTZ,
+        created_by UUID REFERENCES users(id) ON DELETE SET NULL,
+        custom_fields JSONB NOT NULL DEFAULT '{}'::jsonb,
+        version INTEGER NOT NULL DEFAULT 1,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        CONSTRAINT uq_jobs_tenant_slug UNIQUE(tenant_id, slug)
+      );
+      CREATE INDEX IF NOT EXISTS jobs_tenant_status_idx ON jobs(tenant_id, status);
+      CREATE INDEX IF NOT EXISTS jobs_tenant_dept_idx ON jobs(tenant_id, department_id);
+      CREATE INDEX IF NOT EXISTS jobs_tenant_loc_idx ON jobs(tenant_id, location_id);
+
+      CREATE TABLE IF NOT EXISTS job_approvals (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+        job_id UUID NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,
+        approver_user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        status VARCHAR(30) NOT NULL DEFAULT 'pending',
+        comments TEXT,
+        decided_at TIMESTAMPTZ,
+        step_order INTEGER NOT NULL DEFAULT 1,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      CREATE INDEX IF NOT EXISTS job_approvals_tenant_job_idx ON job_approvals(tenant_id, job_id);
+
+      CREATE TABLE IF NOT EXISTS job_stages (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+        job_id UUID NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,
+        name VARCHAR(100) NOT NULL,
+        stage_order INTEGER NOT NULL,
+        stage_type VARCHAR(30) NOT NULL,
+        is_default BOOLEAN NOT NULL DEFAULT false,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      CREATE INDEX IF NOT EXISTS job_stages_tenant_job_order_idx ON job_stages(tenant_id, job_id, stage_order);
+
+      CREATE TABLE IF NOT EXISTS job_screening_questions (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+        job_id UUID NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,
+        question_text TEXT NOT NULL,
+        question_type VARCHAR(30) NOT NULL,
+        options JSONB,
+        is_required BOOLEAN NOT NULL DEFAULT false,
+        display_order INTEGER NOT NULL DEFAULT 0,
+        ideal_answer JSONB,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      CREATE INDEX IF NOT EXISTS job_screening_questions_tenant_job_idx ON job_screening_questions(tenant_id, job_id);
+
+      CREATE TABLE IF NOT EXISTS candidates (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+        first_name VARCHAR(100) NOT NULL,
+        last_name VARCHAR(100) NOT NULL,
+        email VARCHAR(255) NOT NULL,
+        phone VARCHAR(50),
+        location VARCHAR(150),
+        linkedin_url TEXT,
+        github_url TEXT,
+        portfolio_url TEXT,
+        tags JSONB NOT NULL DEFAULT '[]'::jsonb,
+        source VARCHAR(50) NOT NULL DEFAULT 'careers_portal',
+        referrer_name VARCHAR(100),
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        CONSTRAINT uq_candidates_tenant_email UNIQUE(tenant_id, email)
+      );
+      CREATE INDEX IF NOT EXISTS candidates_tenant_source_idx ON candidates(tenant_id, source);
+
+      CREATE TABLE IF NOT EXISTS applications (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+        candidate_id UUID NOT NULL REFERENCES candidates(id) ON DELETE CASCADE,
+        job_id UUID NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,
+        current_stage_id UUID NOT NULL REFERENCES job_stages(id) ON DELETE RESTRICT,
+        status VARCHAR(30) NOT NULL DEFAULT 'active',
+        rejection_reason TEXT,
+        rejection_note TEXT,
+        applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        rating INTEGER,
+        custom_field_values JSONB NOT NULL DEFAULT '{}'::jsonb,
+        screening_answers JSONB NOT NULL DEFAULT '{}'::jsonb,
+        source_details JSONB NOT NULL DEFAULT '{}'::jsonb,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      CREATE INDEX IF NOT EXISTS applications_tenant_job_idx ON applications(tenant_id, job_id);
+      CREATE INDEX IF NOT EXISTS applications_tenant_candidate_idx ON applications(tenant_id, candidate_id);
+      CREATE INDEX IF NOT EXISTS applications_tenant_stage_idx ON applications(tenant_id, current_stage_id);
+      CREATE INDEX IF NOT EXISTS applications_tenant_status_idx ON applications(tenant_id, status);
+
+      CREATE TABLE IF NOT EXISTS attachments (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+        entity_type VARCHAR(50) NOT NULL,
+        entity_id UUID NOT NULL,
+        file_name VARCHAR(255) NOT NULL,
+        file_size_bytes INTEGER NOT NULL,
+        mime_type VARCHAR(150) NOT NULL,
+        storage_key TEXT NOT NULL,
+        file_hash_sha256 VARCHAR(64) NOT NULL,
+        virus_scan_status VARCHAR(30) NOT NULL DEFAULT 'clean',
+        uploaded_by UUID REFERENCES users(id) ON DELETE SET NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      CREATE INDEX IF NOT EXISTS attachments_tenant_entity_idx ON attachments(tenant_id, entity_type, entity_id);
+
+      CREATE TABLE IF NOT EXISTS gdpr_consents (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+        candidate_id UUID NOT NULL REFERENCES candidates(id) ON DELETE CASCADE,
+        consent_type VARCHAR(50) NOT NULL,
+        is_granted BOOLEAN NOT NULL DEFAULT true,
+        consent_version VARCHAR(20) NOT NULL,
+        ip_address VARCHAR(64),
+        user_agent TEXT,
+        retention_expires_at TIMESTAMPTZ,
+        consented_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        revoked_at TIMESTAMPTZ
+      );
+      CREATE INDEX IF NOT EXISTS gdpr_consents_tenant_candidate_idx ON gdpr_consents(tenant_id, candidate_id);
+    `);
+
+    // 2. Row-Level Security Enable & Force on all tenant-owned tables
     const rlsTables = [
       'tenant_domains',
       'memberships',
@@ -127,6 +309,18 @@ export async function runMigrations() {
       'outbox_events',
       'processed_events',
       'idempotency_keys',
+      // Phase 2 tables
+      'departments',
+      'locations',
+      'custom_field_definitions',
+      'jobs',
+      'job_approvals',
+      'job_stages',
+      'job_screening_questions',
+      'candidates',
+      'applications',
+      'attachments',
+      'gdpr_consents',
     ];
 
     for (const table of rlsTables) {
@@ -153,6 +347,18 @@ export async function runMigrations() {
       'outbox_events',
       'processed_events',
       'idempotency_keys',
+      // Phase 2 tables
+      'departments',
+      'locations',
+      'custom_field_definitions',
+      'jobs',
+      'job_approvals',
+      'job_stages',
+      'job_screening_questions',
+      'candidates',
+      'applications',
+      'attachments',
+      'gdpr_consents',
     ];
 
     for (const table of standardTables) {

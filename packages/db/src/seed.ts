@@ -52,6 +52,58 @@ export const SEED_DATA = {
       isPlatformSuperAdmin: false,
     },
   },
+  departments: {
+    engineering: {
+      id: 'd1111111-1111-4111-b111-111111111111',
+      name: 'Engineering',
+      code: 'ENG',
+    },
+    product: {
+      id: 'd2222222-2222-4222-b222-222222222222',
+      name: 'Product & Design',
+      code: 'PROD',
+    },
+    sales: {
+      id: 'd3333333-3333-4333-b333-333333333333',
+      name: 'Sales & Marketing',
+      code: 'SALES',
+    },
+  },
+  locations: {
+    sanFrancisco: {
+      id: 'c1111111-1111-4111-c111-111111111111',
+      name: 'San Francisco HQ',
+      city: 'San Francisco',
+      stateProvince: 'CA',
+      country: 'US',
+      isRemote: false,
+    },
+    remoteUS: {
+      id: 'c2222222-2222-4222-c222-222222222222',
+      name: 'United States (Remote)',
+      city: 'Remote',
+      stateProvince: 'Remote',
+      country: 'US',
+      isRemote: true,
+    },
+  },
+  jobs: {
+    seniorEng: {
+      id: '71111111-1111-4111-d111-111111111111',
+      title: 'Senior Full Stack Engineer',
+      slug: 'senior-full-stack-engineer',
+      status: 'published',
+      employmentType: 'full_time',
+      remotePolicy: 'remote',
+      experienceLevel: 'senior',
+      salaryCurrency: 'USD',
+      salaryMin: '140000',
+      salaryMax: '185000',
+      salaryIsPublic: true,
+      descriptionHtml: '<p>Join Acme as a Senior Full Stack Engineer building our core platform.</p>',
+      requirementsHtml: '<p>5+ years experience with TypeScript, Node.js, and PostgreSQL.</p>',
+    },
+  },
 };
 
 export async function runSeeds() {
@@ -106,7 +158,6 @@ export async function runSeeds() {
       { tenantId: acmeId, userId: SEED_DATA.users.recruiter.id, role: 'recruiter' },
       { tenantId: acmeId, userId: SEED_DATA.users.hiringManager.id, role: 'hiring_manager' },
       { tenantId: acmeId, userId: SEED_DATA.users.interviewer.id, role: 'interviewer' },
-      // Multi-tenant memberships: consultant belongs to both Acme and TechCorp!
       { tenantId: acmeId, userId: SEED_DATA.users.consultant.id, role: 'recruiter' },
       { tenantId: techcorpId, userId: SEED_DATA.users.consultant.id, role: 'recruiter' },
     ];
@@ -123,8 +174,133 @@ export async function runSeeds() {
     // 5. Seed Audit Log for Acme
     await client.query(
       `INSERT INTO audit_logs (tenant_id, actor_id, actor_type, action, entity_type, entity_id, diff)
-       VALUES ($1, $2, 'user', 'tenant.initialized', 'tenant', $1, '{"seed": true}'::jsonb)`,
+       VALUES ($1, $2, 'user', 'tenant.initialized', 'tenant', $1, '{"seed": true}'::jsonb)
+       ON CONFLICT DO NOTHING`,
       [acmeId, SEED_DATA.users.companyAdmin.id]
+    );
+
+    // 6. Departments
+    for (const d of Object.values(SEED_DATA.departments)) {
+      await client.query(
+        `INSERT INTO departments (id, tenant_id, name, code)
+         VALUES ($1, $2, $3, $4)
+         ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name`,
+        [d.id, acmeId, d.name, d.code]
+      );
+    }
+
+    // 7. Locations
+    for (const loc of Object.values(SEED_DATA.locations)) {
+      await client.query(
+        `INSERT INTO locations (id, tenant_id, name, city, state_province, country, is_remote)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)
+         ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name`,
+        [loc.id, acmeId, loc.name, loc.city, loc.stateProvince, loc.country, loc.isRemote]
+      );
+    }
+
+    // 8. Custom Field Definitions
+    await client.query(
+      `INSERT INTO custom_field_definitions (tenant_id, entity_type, name, key, field_type, is_required)
+       VALUES ($1, 'candidate', 'Expected Salary', 'expected_salary', 'number', false),
+              ($1, 'application', 'Notice Period (Weeks)', 'notice_period_weeks', 'number', false)
+       ON CONFLICT (tenant_id, entity_type, key) DO NOTHING`,
+      [acmeId]
+    );
+
+    // 9. Job: Senior Full Stack Engineer
+    const job = SEED_DATA.jobs.seniorEng;
+    await client.query(
+      `INSERT INTO jobs (
+         id, tenant_id, title, slug, department_id, location_id,
+         employment_type, remote_policy, experience_level,
+         salary_currency, salary_min, salary_max, salary_is_public,
+         description_html, requirements_html, status, published_at, created_by
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, NOW(), $17)
+       ON CONFLICT (tenant_id, slug) DO UPDATE SET title = EXCLUDED.title`,
+      [
+        job.id,
+        acmeId,
+        job.title,
+        job.slug,
+        SEED_DATA.departments.engineering.id,
+        SEED_DATA.locations.remoteUS.id,
+        job.employmentType,
+        job.remotePolicy,
+        job.experienceLevel,
+        job.salaryCurrency,
+        job.salaryMin,
+        job.salaryMax,
+        job.salaryIsPublic,
+        job.descriptionHtml,
+        job.requirementsHtml,
+        job.status,
+        SEED_DATA.users.recruiter.id,
+      ]
+    );
+
+    // 10. Default Pipeline Stages for the Job
+    const stages = [
+      { id: '81111111-1111-4111-e111-111111111111', name: 'Sourced', order: 0, type: 'sourced', isDefault: false },
+      { id: '82222222-2222-4222-e222-222222222222', name: 'Applied', order: 1, type: 'applied', isDefault: true },
+      { id: '83333333-3333-4333-e333-333333333333', name: 'Screening', order: 2, type: 'screening', isDefault: false },
+      { id: '84444444-4444-4444-e444-444444444444', name: 'Technical Interview', order: 3, type: 'interview', isDefault: false },
+      { id: '85555555-5555-4555-e555-555555555555', name: 'Offer', order: 4, type: 'offer', isDefault: false },
+      { id: '86666666-6666-4666-e666-666666666666', name: 'Hired', order: 5, type: 'hired', isDefault: false },
+      { id: '87777777-7777-4777-e777-777777777777', name: 'Rejected', order: 6, type: 'rejected', isDefault: false },
+    ];
+
+    for (const s of stages) {
+      await client.query(
+        `INSERT INTO job_stages (id, tenant_id, job_id, name, stage_order, stage_type, is_default)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)
+         ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name`,
+        [s.id, acmeId, job.id, s.name, s.order, s.type, s.isDefault]
+      );
+    }
+
+    // 11. Screening Questions for the Job
+    await client.query(
+      `INSERT INTO job_screening_questions (tenant_id, job_id, question_text, question_type, is_required, display_order)
+       VALUES 
+        ($1, $2, 'How many years of experience do you have with TypeScript & React?', 'numeric', true, 1),
+        ($1, $2, 'Are you legally authorized to work in the United States?', 'yes_no', true, 2)
+       ON CONFLICT DO NOTHING`,
+      [acmeId, job.id]
+    );
+
+    // 12. Seed Candidate & Application for John Doe
+    const candidateId = '91111111-1111-4111-f111-111111111111';
+    await client.query(
+      `INSERT INTO candidates (id, tenant_id, first_name, last_name, email, phone, location, tags, source)
+       VALUES ($1, $2, 'John', 'Doe', 'john.doe@example.com', '+1-555-0199', 'San Francisco, CA', '["typescript", "react"]'::jsonb, 'careers_portal')
+       ON CONFLICT (tenant_id, email) DO UPDATE SET first_name = EXCLUDED.first_name`,
+      [candidateId, acmeId]
+    );
+
+    const applicationId = '92222222-2222-4222-f222-222222222222';
+    await client.query(
+      `INSERT INTO applications (id, tenant_id, candidate_id, job_id, current_stage_id, status)
+       VALUES ($1, $2, $3, $4, $5, 'active')
+       ON CONFLICT (id) DO NOTHING`,
+      [applicationId, acmeId, candidateId, job.id, stages[1].id]
+    );
+
+    // 13. Seed Resume Attachment
+    const attachmentId = '93333333-3333-4333-f333-333333333333';
+    await client.query(
+      `INSERT INTO attachments (id, tenant_id, entity_type, entity_id, file_name, file_size_bytes, mime_type, storage_key, file_hash_sha256, virus_scan_status)
+       VALUES ($1, $2, 'application', $3, 'john-doe-resume.pdf', 128450, 'application/pdf', 'resumes/c3f3e18a/john-doe-resume.pdf', 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', 'clean')
+       ON CONFLICT (id) DO NOTHING`,
+      [attachmentId, acmeId, applicationId]
+    );
+
+    // 14. Seed GDPR Consent
+    await client.query(
+      `INSERT INTO gdpr_consents (tenant_id, candidate_id, consent_type, is_granted, consent_version, ip_address)
+       VALUES ($1, $2, 'data_processing', true, 'v1.0', '127.0.0.1')
+       ON CONFLICT DO NOTHING`,
+      [acmeId, candidateId]
     );
 
     await client.query('COMMIT');

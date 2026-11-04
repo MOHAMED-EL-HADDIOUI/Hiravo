@@ -1,11 +1,43 @@
 import { Injectable } from '@nestjs/common';
 import { desc, eq, and } from 'drizzle-orm';
-import { withTenantContext } from '@hiravo/db';
+import { withTenantContext, DatabaseTransaction } from '@hiravo/db';
 import { auditLogs } from '@hiravo/db';
 import { AuditLogQuery, AuditLogItem, PaginatedResult } from '@hiravo/contracts';
 
 @Injectable()
 export class AuditService {
+  async recordLogWithTx(
+    tx: DatabaseTransaction,
+    tenantId: string,
+    entry: {
+      actorId?: string;
+      actorType?: 'user' | 'api_key' | 'system' | 'candidate';
+      action: string;
+      entityType: string;
+      entityId: string;
+      ipAddress?: string;
+      userAgent?: string;
+      diff?: Record<string, unknown>;
+    }
+  ) {
+    const [newLog] = await tx
+      .insert(auditLogs)
+      .values({
+        tenantId,
+        actorId: entry.actorId,
+        actorType: entry.actorType || 'user',
+        action: entry.action,
+        entityType: entry.entityType,
+        entityId: entry.entityId,
+        ipAddress: entry.ipAddress,
+        userAgent: entry.userAgent,
+        diff: entry.diff,
+      })
+      .returning();
+
+    return newLog;
+  }
+
   async recordLog(
     tenantId: string,
     entry: {
@@ -16,26 +48,11 @@ export class AuditService {
       entityId: string;
       ipAddress?: string;
       userAgent?: string;
-      diff?: { before?: Record<string, unknown>; after?: Record<string, unknown> };
+      diff?: Record<string, unknown>;
     }
   ) {
     return await withTenantContext(tenantId, async (tx) => {
-      const [newLog] = await tx
-        .insert(auditLogs)
-        .values({
-          tenantId,
-          actorId: entry.actorId,
-          actorType: entry.actorType || 'user',
-          action: entry.action,
-          entityType: entry.entityType,
-          entityId: entry.entityId,
-          ipAddress: entry.ipAddress,
-          userAgent: entry.userAgent,
-          diff: entry.diff,
-        })
-        .returning();
-
-      return newLog;
+      return await this.recordLogWithTx(tx, tenantId, entry);
     });
   }
 

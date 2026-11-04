@@ -5,11 +5,25 @@ import { IamModule } from './modules/iam/iam.module.js';
 import { TenantsModule } from './modules/tenants/tenants.module.js';
 import { AuditModule } from './modules/audit/audit.module.js';
 import { OutboxModule } from './modules/outbox/outbox.module.js';
+import { StorageModule } from './modules/storage/storage.module.js';
+import { JobsModule } from './modules/jobs/jobs.module.js';
+import { CandidatesModule } from './modules/candidates/candidates.module.js';
+import { PublicCareersModule } from './modules/public-careers/public-careers.module.js';
 import { Rfc9457ExceptionFilter } from './common/filters/rfc9457-exception.filter.js';
 import { TenantContextInterceptor } from './common/interceptors/tenant-context.interceptor.js';
 
 @Module({
-  imports: [HealthModule, IamModule, TenantsModule, AuditModule, OutboxModule],
+  imports: [
+    HealthModule,
+    IamModule,
+    TenantsModule,
+    AuditModule,
+    OutboxModule,
+    StorageModule,
+    JobsModule,
+    CandidatesModule,
+    PublicCareersModule,
+  ],
   providers: [
     {
       provide: APP_FILTER,
