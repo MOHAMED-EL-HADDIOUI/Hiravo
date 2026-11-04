@@ -1,0 +1,154 @@
+# Hiravo — Monorepo Architecture & Folder Structure
+
+> Phase 0 Architectural Contract: Workspace topography, build pipelines, package dependencies, and layout conventions.
+
+---
+
+## 1. Monorepo Topography
+
+The Hiravo monorepo uses **npm workspaces** with **Turborepo** for caching, pipeline orchestration, and task dependency resolution.
+
+```
+Hiravo/
+├── apps/
+│   ├── api/                     # NestJS 11 HTTP API (modular monolith)
+│   ├── worker/                  # BullMQ background job processor
+│   ├── web/                     # Next.js 15 App Router staff admin app
+│   └── careers/                 # Next.js 15 App Router public careers portal
+│
+├── packages/
+│   ├── db/                      # Drizzle schemas, migrations, RLS engine, seeds
+│   ├── contracts/               # Zod schemas, API request/response types
+│   ├── permissions/             # RBAC role-permission matrix and guards
+│   ├── ui/                      # Tailwind + shadcn/ui shared design system
+│   ├── ai/                      # Provider-agnostic AI adapters (OpenAI, Gemini, Anthropic)
+│   ├── email/                   # Email adapters (SES, SendGrid, Resend) & templates
+│   ├── storage/                 # S3-compatible client, presigned URL generator
+│   ├── calendar/                # Google Calendar and Microsoft Graph adapters
+│   ├── logger/                  # Pino structured JSON logger with PII masking
+│   ├── telemetry/               # OpenTelemetry SDK + Prometheus metrics
+│   ├── config/                  # Shared tsconfig, ESLint, and Prettier configurations
+│   └── testing/                 # Testcontainers PostgreSQL/Redis test harness
+│
+├── docs/
+│   ├── architecture/            # Architectural blueprints (ERD, multi-tenancy, APIs)
+│   └── adr/                     # Architectural Decision Records (ADRs)
+│
+├── .github/
+│   └── workflows/
+│       ├── ci.yml               # Lint, typecheck, unit tests, integration tests
+│       └── e2e.yml              # Playwright end-to-end tests
+│
+├── docker-compose.yml           # Local dev: Postgres 17, Redis 7, MinIO, MailHog
+├── turbo.json                   # Turborepo task pipeline definition
+├── package.json                 # Monorepo root package.json & workspaces definition
+├── .env.example                 # Single source of environment variable specifications
+└── README.md                    # Quickstart and developer setup instructions
+```
+
+---
+
+## 2. Directory Responsibilities Breakdown
+
+### `apps/api` (NestJS Modular Monolith)
+- `src/main.ts`: HTTP bootstrap, Swagger/OpenAPI setup, CORS, and global pipes.
+- `src/common/`: Global interceptors (TenantContext, Logging), filters (RFC 7807 ExceptionFilter), guards (JwtAuthGuard, RolesGuard, RbacGuard).
+- `src/modules/`: Domain modules (`iam`, `tenants`, `jobs`, `candidates`, `pipeline`, `interviews`, `offers`, `communications`, `automation`, `analytics`, `ai`, `billing`, `audit`, `outbox`).
+- `test/`: Integration and API e2e tests.
+
+### `apps/worker` (BullMQ Processor)
+- `src/worker.ts`: Worker bootstrap listening to Redis queues.
+- `src/processors/`: Handlers for `resumes` (parsing & embedding), `emails` (sending & bounce tracking), `automations` (stage movement rules), `reports` (async PDF/CSV export), `outbox` (relay).
+- Uses domain services exported by `apps/api/src/modules/`.
+
+### `apps/web` (Admin App: Next.js 15 App Router)
+- Staff portal for Company Admins, Recruiters, Hiring Managers, and Interviewers.
+- `src/app/(auth)/`: Login, SSO callback, MFA verification.
+- `src/app/(dashboard)/`: Protected authenticated layout with sidebar and breadcrumbs.
+- `src/app/(dashboard)/jobs/`: Job management, job editor, stage workflow builder.
+- `src/app/(dashboard)/pipeline/[jobId]/`: Kanban board (dnd-kit) with customizable stages, candidate cards, filtering, and bulk actions.
+- `src/app/(dashboard)/candidates/[id]/`: Unified candidate profile: timeline, resume viewer, notes with `@mentions`, scorecards, files.
+- `src/app/(dashboard)/analytics/`: Real-time hiring funnel, time-to-hire, recruiter workload.
+- `src/app/(dashboard)/settings/`: Tenant settings, team members, RBAC roles, billing, integrations.
+
+### `apps/careers` (Public Careers Portal: Next.js 15 App Router)
+- Public-facing, highly optimized candidate portal.
+- Subdomain routing (`tenant.hiravo.com`) or custom domain (`careers.acme.com`).
+- Server-side rendered (SSR) and Incremental Static Regeneration (ISR) for instant search indexing and SEO.
+- Fast application form: multi-step resume upload with instant pre-validation and custom screening questions.
+- Candidate self-scheduling interface for interviews.
+
+### `packages/db` (Drizzle ORM & Postgres Engine)
+- `src/schema/`: Subdomain schema definitions (`tenants.ts`, `iam.ts`, `jobs.ts`, `candidates.ts`, `interviews.ts`, `offers.ts`, `audit.ts`, etc.).
+- `src/client.ts`: Database connection manager and RLS context helper (`withTenantContext`).
+- `src/migrations/`: SQL migration files generated by Drizzle Kit.
+- `src/seeds/`: Reproducible test and demo fixtures (Super Admin, Acme Corp, 5 jobs, 50 candidates, pipeline history).
+
+### `packages/contracts` (Single Source of Truth)
+- `src/`: Zod schemas and TypeScript interfaces for every API request/response.
+- Shared between frontend and backend to guarantee end-to-end type safety.
+
+### `packages/permissions` (RBAC Engine)
+- Matrix of permissions (e.g. `jobs:create`, `candidates:view_salary`, `scorecards:submit_blind`).
+- Shared by backend `@RequirePermissions()` guards and frontend `<Can do="..." />` authorization components.
+
+---
+
+## 3. Inter-Package Dependency Graph
+
+```mermaid
+graph TD
+    API["apps/api"] --> DB["packages/db"]
+    API --> CONTRACTS["packages/contracts"]
+    API --> PERM["packages/permissions"]
+    API --> LOGGER["packages/logger"]
+    API --> AI["packages/ai"]
+    API --> EMAIL["packages/email"]
+    API --> STORAGE["packages/storage"]
+
+    WORKER["apps/worker"] --> DB
+    WORKER --> CONTRACTS
+    WORKER --> AI
+    WORKER --> EMAIL
+    WORKER --> STORAGE
+
+    WEB["apps/web"] --> CONTRACTS
+    WEB --> PERM
+    WEB --> UI["packages/ui"]
+
+    CAREERS["apps/careers"] --> CONTRACTS
+    CAREERS --> UI
+```
+
+---
+
+## 4. Build Pipelines (`turbo.json`)
+
+```json
+{
+  "$schema": "https://turbo.build/schema.json",
+  "tasks": {
+    "build": {
+      "dependsOn": ["^build"],
+      "outputs": [".next/**", "!.next/cache/**", "dist/**"]
+    },
+    "lint": {
+      "dependsOn": ["^build"]
+    },
+    "typecheck": {
+      "dependsOn": ["^build"]
+    },
+    "test": {
+      "dependsOn": ["^build"],
+      "outputs": ["coverage/**"]
+    },
+    "test:e2e": {
+      "dependsOn": ["build"]
+    },
+    "dev": {
+      "cache": false,
+      "persistent": true
+    }
+  }
+}
+```
