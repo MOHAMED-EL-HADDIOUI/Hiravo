@@ -9,7 +9,7 @@ scrape_configs:
   - job_name: "hiravo-api"
     metrics_path: "/metrics"
     static_configs:
-      - targets: ["api:3000"]
+      - targets: ["api:4000"]
 
   - job_name: "postgres"
     static_configs:

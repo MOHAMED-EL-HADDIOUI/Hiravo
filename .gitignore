@@ -52,3 +52,4 @@ tmp/
 # Generated API clients & reports
 packages/contracts/src/generated/
 apps/api/reports/
+backups/

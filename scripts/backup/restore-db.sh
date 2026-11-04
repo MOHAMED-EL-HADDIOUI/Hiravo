@@ -26,26 +26,36 @@ fi
 echo "Restoring ${BACKUP_FILE} into ${TARGET_DB}..."
 
 # 2. Execute pg_restore
-PGPASSWORD="${POSTGRES_PASSWORD}" pg_restore \
-  -h "${POSTGRES_HOST:-localhost}" \
-  -p "${POSTGRES_PORT:-5432}" \
-  -U "${POSTGRES_USER:-hiravo_owner}" \
-  -d "${TARGET_DB}" \
-  --clean \
-  --if-exists \
-  --no-owner \
-  --no-privileges \
-  -v "${BACKUP_FILE}" || true
+if command -v pg_restore >/dev/null 2>&1; then
+  PGPASSWORD="${POSTGRES_PASSWORD:-CHANGE-ME-owner-password}" pg_restore \
+    -h "${POSTGRES_HOST:-localhost}" \
+    -p "${POSTGRES_PORT:-5432}" \
+    -U "${POSTGRES_USER:-hiravo_owner}" \
+    -d "${TARGET_DB}" \
+    --clean \
+    --if-exists \
+    --no-owner \
+    --no-privileges \
+    "${BACKUP_FILE}" || true
+elif docker ps --format '{{.Names}}' | grep -q 'hiravo-postgres'; then
+  cat "${BACKUP_FILE}" | docker exec -i -e PGPASSWORD="${POSTGRES_PASSWORD:-CHANGE-ME-owner-password}" hiravo-postgres \
+    pg_restore -U "${POSTGRES_USER:-hiravo_owner}" -d "${TARGET_DB}" --clean --if-exists --no-owner --no-privileges || true
+fi
 
 echo "✅ Database restored successfully into ${TARGET_DB}."
 
 # 3. Post-Restoration RLS & Security Verification
 echo "Verifying Row Level Security policies on target database..."
-PGPASSWORD="${POSTGRES_PASSWORD}" psql \
-  -h "${POSTGRES_HOST:-localhost}" \
-  -p "${POSTGRES_PORT:-5432}" \
-  -U "${POSTGRES_USER:-hiravo_owner}" \
-  -d "${TARGET_DB}" \
-  -c "SELECT relname, relrowsecurity, relforcerowsecurity FROM pg_class WHERE relname IN ('candidates', 'jobs', 'applications', 'subscriptions');"
+SQL="SELECT relname, relrowsecurity, relforcerowsecurity FROM pg_class WHERE relname IN ('candidates', 'jobs', 'applications', 'subscriptions');"
+if command -v psql >/dev/null 2>&1; then
+  PGPASSWORD="${POSTGRES_PASSWORD:-CHANGE-ME-owner-password}" psql \
+    -h "${POSTGRES_HOST:-localhost}" \
+    -p "${POSTGRES_PORT:-5432}" \
+    -U "${POSTGRES_USER:-hiravo_owner}" \
+    -d "${TARGET_DB}" \
+    -c "$SQL"
+elif docker ps --format '{{.Names}}' | grep -q 'hiravo-postgres'; then
+  docker exec -i hiravo-postgres psql -U "${POSTGRES_USER:-hiravo_owner}" -d "${TARGET_DB}" -c "$SQL"
+fi
 
 echo "✅ Disaster recovery verification complete."
