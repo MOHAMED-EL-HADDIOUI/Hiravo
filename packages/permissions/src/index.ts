@@ -63,6 +63,10 @@ export const PERMISSIONS = {
   // Analytics & Integrations
   ANALYTICS_READ: 'analytics:read',
   INTEGRATIONS_MANAGE: 'integrations:manage',
+
+  // Phase 6: AI Recruitment Intelligence & Recruiter Copilot
+  AI_USE: 'ai:use',
+  AI_ADMIN: 'ai:admin',
 } as const;
 
 export type Permission = typeof PERMISSIONS[keyof typeof PERMISSIONS];
@@ -113,6 +117,8 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     PERMISSIONS.ONBOARDING_MANAGE,
     PERMISSIONS.ANALYTICS_READ,
     PERMISSIONS.INTEGRATIONS_MANAGE,
+    PERMISSIONS.AI_USE,
+    PERMISSIONS.AI_ADMIN,
   ],
 
   [ROLES.RECRUITER]: [
@@ -143,6 +149,7 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     PERMISSIONS.ONBOARDING_READ,
     PERMISSIONS.ONBOARDING_MANAGE,
     PERMISSIONS.ANALYTICS_READ,
+    PERMISSIONS.AI_USE,
   ],
 
   [ROLES.HIRING_MANAGER]: [
@@ -162,6 +169,7 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     PERMISSIONS.OFFERS_COMPENSATION_READ,
     PERMISSIONS.ONBOARDING_READ,
     PERMISSIONS.ANALYTICS_READ,
+    PERMISSIONS.AI_USE,
   ],
 
   [ROLES.INTERVIEWER]: [

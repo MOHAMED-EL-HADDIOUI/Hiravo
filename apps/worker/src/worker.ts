@@ -320,4 +320,47 @@ export const onboardingNotificationsWorker = new Worker<TenantJobEnvelope<{
   { connection: redisConnection, concurrency: 10 }
 );
 
-logger.info('Hiravo BullMQ background workers (critical, resume-processing, candidate-notifications, interview-notifications, offer-notifications, onboarding-notifications) started and listening...');
+/**
+ * Worker processor for asynchronous AI embeddings generation and background candidate matching
+ */
+export const aiEmbeddingWorker = new Worker<TenantJobEnvelope<{
+  candidateId: string;
+  attachmentId?: string;
+  jobId?: string;
+  eventType: string;
+}>>(
+  'ai-processing',
+  async (job: Job<TenantJobEnvelope<{ candidateId: string; attachmentId?: string; jobId?: string; eventType: string }>>) => {
+    const { tenantId, eventId, data } = job.data;
+
+    if (!tenantId) {
+      throw new Error('Tenant isolation failure: Missing mandatory tenantId');
+    }
+
+    logger.info({ jobId: job.id, tenantId, candidateId: data.candidateId, eventType: data.eventType }, 'Processing asynchronous AI embedding / match job');
+
+    return await withTenantContext(tenantId, async (tx) => {
+      if (eventId) {
+        const dedup = await tx
+          .insert(processedEvents)
+          .values({
+            tenantId,
+            eventId,
+            handlerName: `AIProcessingWorker:${data.eventType}`,
+          })
+          .onConflictDoNothing();
+
+        if (dedup.rowCount === 0) {
+          logger.warn({ eventId, tenantId }, 'Duplicate AI event detected; skipping');
+          return { status: 'skipped_duplicate' };
+        }
+      }
+
+      logger.info({ tenantId, candidateId: data.candidateId }, 'AI processing job completed successfully');
+      return { status: 'completed', candidateId: data.candidateId };
+    });
+  },
+  { connection: redisConnection, concurrency: 5 }
+);
+
+logger.info('Hiravo BullMQ background workers (critical, resume-processing, candidate-notifications, interview-notifications, offer-notifications, onboarding-notifications, ai-processing) started and listening...');

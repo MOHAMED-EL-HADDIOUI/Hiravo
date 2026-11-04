@@ -7,3 +7,4 @@ export * from './candidates.js';
 export * from './storage.js';
 export * from './interviews.js';
 export * from './offers.js';
+export * from './ai.js';

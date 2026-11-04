@@ -830,6 +830,133 @@ export async function runMigrations() {
       );
       CREATE INDEX IF NOT EXISTS integration_events_tenant_idx ON integration_events(tenant_id);
       CREATE INDEX IF NOT EXISTS integration_events_status_idx ON integration_events(tenant_id, status);
+
+      -- Phase 6: AI Recruitment Intelligence & Recruiter Copilot
+      CREATE TABLE IF NOT EXISTS ai_model_configs (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+        provider VARCHAR(32) NOT NULL DEFAULT 'mock',
+        model_name VARCHAR(64) NOT NULL DEFAULT 'mock-gpt-4',
+        api_key_encrypted TEXT,
+        endpoint_url VARCHAR(255),
+        embedding_model_name VARCHAR(64) NOT NULL DEFAULT 'text-embedding-3-small',
+        embedding_dimensions INTEGER NOT NULL DEFAULT 1536,
+        max_monthly_budget_usd NUMERIC(10, 2) NOT NULL DEFAULT 100.00,
+        rate_limit_per_minute INTEGER NOT NULL DEFAULT 60,
+        is_enabled BOOLEAN NOT NULL DEFAULT true,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        CONSTRAINT uq_ai_model_configs_tenant UNIQUE(tenant_id)
+      );
+      CREATE INDEX IF NOT EXISTS ai_model_configs_tenant_idx ON ai_model_configs(tenant_id);
+
+      CREATE TABLE IF NOT EXISTS document_chunks (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+        source_id UUID NOT NULL,
+        document_type VARCHAR(32) NOT NULL,
+        source_version VARCHAR(32) NOT NULL DEFAULT 'v1',
+        candidate_id UUID REFERENCES candidates(id) ON DELETE CASCADE,
+        job_id UUID REFERENCES jobs(id) ON DELETE CASCADE,
+        language VARCHAR(16) NOT NULL DEFAULT 'en',
+        chunk_index INTEGER NOT NULL DEFAULT 0,
+        chunk_text TEXT NOT NULL,
+        section_header VARCHAR(128),
+        access_classification VARCHAR(32) NOT NULL DEFAULT 'internal',
+        embedding_model VARCHAR(64) NOT NULL DEFAULT 'text-embedding-3-small',
+        vector_dimensions INTEGER NOT NULL DEFAULT 1536,
+        embedding vector(1536),
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      CREATE INDEX IF NOT EXISTS document_chunks_tenant_idx ON document_chunks(tenant_id);
+      CREATE INDEX IF NOT EXISTS document_chunks_tenant_source_idx ON document_chunks(tenant_id, source_id);
+      CREATE INDEX IF NOT EXISTS document_chunks_tenant_candidate_idx ON document_chunks(tenant_id, candidate_id);
+      CREATE INDEX IF NOT EXISTS document_chunks_tenant_job_idx ON document_chunks(tenant_id, job_id);
+
+      CREATE TABLE IF NOT EXISTS candidate_match_results (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+        candidate_id UUID NOT NULL REFERENCES candidates(id) ON DELETE CASCADE,
+        job_id UUID NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,
+        overall_score INTEGER NOT NULL,
+        skill_match_score INTEGER NOT NULL,
+        experience_match_score INTEGER NOT NULL,
+        education_match_score INTEGER NOT NULL,
+        matched_requirements JSONB NOT NULL DEFAULT '[]'::jsonb,
+        missing_requirements JSONB NOT NULL DEFAULT '[]'::jsonb,
+        uncertain_requirements JSONB NOT NULL DEFAULT '[]'::jsonb,
+        explanation TEXT NOT NULL,
+        calibrated_confidence NUMERIC(4, 3) NOT NULL DEFAULT 0.850,
+        is_abstained BOOLEAN NOT NULL DEFAULT false,
+        abstention_reason TEXT,
+        evaluation_version VARCHAR(32) NOT NULL DEFAULT 'v1.0',
+        model_used VARCHAR(64) NOT NULL,
+        reviewed_by UUID REFERENCES users(id) ON DELETE SET NULL,
+        reviewed_at TIMESTAMPTZ,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      CREATE INDEX IF NOT EXISTS candidate_match_tenant_candidate_job_idx ON candidate_match_results(tenant_id, candidate_id, job_id);
+
+      CREATE TABLE IF NOT EXISTS ai_conversations (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+        user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        title VARCHAR(255) NOT NULL DEFAULT 'New Recruitment Copilot Chat',
+        candidate_id UUID REFERENCES candidates(id) ON DELETE SET NULL,
+        job_id UUID REFERENCES jobs(id) ON DELETE SET NULL,
+        application_id UUID REFERENCES applications(id) ON DELETE SET NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      CREATE INDEX IF NOT EXISTS ai_conversations_tenant_user_idx ON ai_conversations(tenant_id, user_id);
+
+      CREATE TABLE IF NOT EXISTS ai_messages (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+        conversation_id UUID NOT NULL REFERENCES ai_conversations(id) ON DELETE CASCADE,
+        role VARCHAR(16) NOT NULL,
+        content TEXT NOT NULL,
+        citations JSONB NOT NULL DEFAULT '[]'::jsonb,
+        tool_calls_executed JSONB NOT NULL DEFAULT '[]'::jsonb,
+        is_abstained BOOLEAN NOT NULL DEFAULT false,
+        prompt_tokens INTEGER NOT NULL DEFAULT 0,
+        completion_tokens INTEGER NOT NULL DEFAULT 0,
+        estimated_cost_usd NUMERIC(8, 6) NOT NULL DEFAULT 0.000000,
+        latency_ms INTEGER NOT NULL DEFAULT 0,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      CREATE INDEX IF NOT EXISTS ai_messages_tenant_conversation_idx ON ai_messages(tenant_id, conversation_id);
+
+      CREATE TABLE IF NOT EXISTS ai_usage_logs (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+        user_id UUID REFERENCES users(id) ON DELETE SET NULL,
+        operation_type VARCHAR(64) NOT NULL,
+        provider VARCHAR(32) NOT NULL,
+        model_name VARCHAR(64) NOT NULL,
+        prompt_tokens INTEGER NOT NULL DEFAULT 0,
+        completion_tokens INTEGER NOT NULL DEFAULT 0,
+        total_tokens INTEGER NOT NULL DEFAULT 0,
+        estimated_cost_usd NUMERIC(8, 6) NOT NULL DEFAULT 0.000000,
+        latency_ms INTEGER NOT NULL DEFAULT 0,
+        status VARCHAR(32) NOT NULL DEFAULT 'success',
+        error_message TEXT,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      CREATE INDEX IF NOT EXISTS ai_usage_logs_tenant_created_idx ON ai_usage_logs(tenant_id, created_at);
+      CREATE INDEX IF NOT EXISTS ai_usage_logs_tenant_op_idx ON ai_usage_logs(tenant_id, operation_type);
+
+      CREATE TABLE IF NOT EXISTS recruiter_saved_searches (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+        user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        name VARCHAR(128) NOT NULL,
+        search_query TEXT NOT NULL,
+        filters JSONB NOT NULL DEFAULT '{}'::jsonb,
+        alerts_enabled BOOLEAN NOT NULL DEFAULT false,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      CREATE INDEX IF NOT EXISTS recruiter_saved_searches_tenant_user_idx ON recruiter_saved_searches(tenant_id, user_id);
     `);
 
     // 2. Row-Level Security Enable & Force on all tenant-owned tables
@@ -886,6 +1013,14 @@ export async function runMigrations() {
       'onboarding_tasks',
       'external_integrations',
       'integration_events',
+      // Phase 6 tables
+      'ai_model_configs',
+      'document_chunks',
+      'candidate_match_results',
+      'ai_conversations',
+      'ai_messages',
+      'ai_usage_logs',
+      'recruiter_saved_searches',
     ];
 
     for (const table of rlsTables) {
@@ -957,6 +1092,14 @@ export async function runMigrations() {
       'onboarding_tasks',
       'external_integrations',
       'integration_events',
+      // Phase 6 tables
+      'ai_model_configs',
+      'document_chunks',
+      'candidate_match_results',
+      'ai_conversations',
+      'ai_messages',
+      'ai_usage_logs',
+      'recruiter_saved_searches',
     ];
 
     for (const table of standardTables) {

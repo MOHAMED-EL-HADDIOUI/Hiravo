@@ -13,6 +13,7 @@ import { InterviewsModule } from './modules/interviews/interviews.module.js';
 import { OffersModule } from './modules/offers/offers.module.js';
 import { OnboardingModule } from './modules/onboarding/onboarding.module.js';
 import { AnalyticsModule } from './modules/analytics/analytics.module.js';
+import { AIModule } from './modules/ai/ai.module.js';
 import { Rfc9457ExceptionFilter } from './common/filters/rfc9457-exception.filter.js';
 import { TenantContextInterceptor } from './common/interceptors/tenant-context.interceptor.js';
 
@@ -31,6 +32,7 @@ import { TenantContextInterceptor } from './common/interceptors/tenant-context.i
     OffersModule,
     OnboardingModule,
     AnalyticsModule,
+    AIModule,
   ],
   providers: [
     {

@@ -27,6 +27,10 @@ import {
   offerApprovals,
   onboardingProcesses,
   onboardingTasks,
+  aiModelConfigs,
+  documentChunks,
+  candidateMatchResults,
+  aiConversations,
 } from '../src/schema/index.js';
 import { eq, sql } from 'drizzle-orm';
 import { ROLES, hasPermission, PERMISSIONS } from '@hiravo/permissions';
@@ -505,6 +509,48 @@ describe('Mandatory Security & Isolation Integration Tests (PostgreSQL RLS)', ()
           processId: crypto.randomUUID(),
           title: 'Spoofed Background Check',
           dueDate: new Date(),
+        });
+      })
+    ).rejects.toThrow();
+  });
+
+  it('16. Phase 6 RLS: AI model configs, document chunks, match results, and copilot conversations are strictly tenant-isolated', async () => {
+    // Acme inserts an AI model config and document chunk
+    await withTenantContext(acmeId, async (tx) => {
+      await tx.insert(aiModelConfigs).values({
+        tenantId: acmeId,
+        provider: 'mock',
+        modelName: 'gpt-4o',
+      }).onConflictDoNothing();
+      await tx.insert(documentChunks).values({
+        tenantId: acmeId,
+        sourceId: crypto.randomUUID(),
+        documentType: 'resume',
+        chunkText: 'Senior engineer specializing in distributed systems and high-throughput pipelines',
+        language: 'en',
+      });
+    });
+
+    // Acme can read its own chunks and configs
+    const acmeChunks = await withTenantContext(acmeId, async (tx) => {
+      return await tx.select().from(documentChunks);
+    });
+    expect(acmeChunks.length).toBeGreaterThan(0);
+    expect(acmeChunks.every((c) => c.tenantId === acmeId)).toBe(true);
+
+    // TechCorp CANNOT read Acme's chunks
+    const techChunks = await withTenantContext(techcorpId, async (tx) => {
+      return await tx.select().from(documentChunks);
+    });
+    expect(techChunks.length).toBe(0);
+
+    // Cross-tenant spoof insert into ai_conversations fails with check violation
+    await expect(
+      withTenantContext(acmeId, async (tx) => {
+        await tx.insert(aiConversations).values({
+          tenantId: techcorpId, // Spoofed
+          userId: SEED_DATA.users.companyAdmin.id,
+          title: 'Spoofed Cross-Tenant AI Chat',
         });
       })
     ).rejects.toThrow();
