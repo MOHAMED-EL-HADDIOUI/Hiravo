@@ -48,6 +48,10 @@ export default function () {
     'jobs retrieval status is 200': (r) => r.status === 200,
   });
 
+  const jobsData = jobsRes.json();
+  const jobsList = Array.isArray(jobsData) ? jobsData : (jobsData.items || []);
+  const firstJobId = jobsList.length > 0 ? jobsList[0].id : null;
+
   sleep(1);
 
   // 3. Candidate Search & Filtering
@@ -58,5 +62,18 @@ export default function () {
     'candidate search status is 200': (r) => r.status === 200,
   });
 
-  sleep(2);
+  sleep(1);
+
+  // 4. Recruitment Pipeline Retrieval
+  if (firstJobId) {
+    const pipelineRes = http.get(
+      `${BASE_URL}/api/v1/jobs/${firstJobId}/pipeline`,
+      { headers: authHeaders }
+    );
+    check(pipelineRes, {
+      'pipeline retrieval status is 200': (r) => r.status === 200,
+    });
+  }
+
+  sleep(1);
 }

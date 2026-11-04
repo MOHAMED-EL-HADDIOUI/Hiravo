@@ -1,0 +1,16 @@
+{
+  "backupDurationMs": 509,
+  "dbRestoreRtoMs": 1621,
+  "totalServiceRecoveryRtoMs": 3403,
+  "backupChecksum": "c7c938da0767ab8affb4fe06c9f19d6b5f3985ca6511a323d807e0d854f3679b",
+  "verifiedChecksumMatch": true,
+  "recordsVerified": true,
+  "indexesVerified": true,
+  "constraintsVerified": true,
+  "rlsVerified": true,
+  "minioObjectVerified": true,
+  "apiRecovered": true,
+  "workerRecovered": true,
+  "actualDataLoss": "0 records (consistent snapshot at backup timestamp)",
+  "actualRecoveryPoint": "2026-11-04T17:48:10.105Z"
+}

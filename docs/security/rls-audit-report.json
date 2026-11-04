@@ -1,0 +1,1082 @@
+{
+  "timestamp": "2026-11-04T17:46:22.932Z",
+  "postgresVersion": "PostgreSQL 17.11 (Debian 17.11-1.pgdg12+2) on x86_64-pc-linux-gnu, compiled by gcc (Debian 12.2.0-14+deb12u1) 12.2.0, 64-bit",
+  "roles": [
+    {
+      "rolname": "hiravo",
+      "rolsuper": false,
+      "rolbypassrls": false,
+      "rolcanlogin": true
+    },
+    {
+      "rolname": "hiravo_owner",
+      "rolsuper": true,
+      "rolbypassrls": true,
+      "rolcanlogin": true
+    }
+  ],
+  "tables": [
+    {
+      "table_name": "ai_conversations",
+      "rls_enabled": true,
+      "rls_forced": true,
+      "has_tenant_id_column": true
+    },
+    {
+      "table_name": "ai_messages",
+      "rls_enabled": true,
+      "rls_forced": true,
+      "has_tenant_id_column": true
+    },
+    {
+      "table_name": "ai_model_configs",
+      "rls_enabled": true,
+      "rls_forced": true,
+      "has_tenant_id_column": true
+    },
+    {
+      "table_name": "ai_usage_logs",
+      "rls_enabled": true,
+      "rls_forced": true,
+      "has_tenant_id_column": true
+    },
+    {
+      "table_name": "api_clients",
+      "rls_enabled": true,
+      "rls_forced": true,
+      "has_tenant_id_column": true
+    },
+    {
+      "table_name": "api_keys",
+      "rls_enabled": true,
+      "rls_forced": true,
+      "has_tenant_id_column": true
+    },
+    {
+      "table_name": "applications",
+      "rls_enabled": true,
+      "rls_forced": true,
+      "has_tenant_id_column": true
+    },
+    {
+      "table_name": "attachments",
+      "rls_enabled": true,
+      "rls_forced": true,
+      "has_tenant_id_column": true
+    },
+    {
+      "table_name": "audit_logs",
+      "rls_enabled": true,
+      "rls_forced": true,
+      "has_tenant_id_column": true
+    },
+    {
+      "table_name": "bulk_operations",
+      "rls_enabled": true,
+      "rls_forced": true,
+      "has_tenant_id_column": true
+    },
+    {
+      "table_name": "candidate_activity",
+      "rls_enabled": true,
+      "rls_forced": true,
+      "has_tenant_id_column": true
+    },
+    {
+      "table_name": "candidate_duplicate_matches",
+      "rls_enabled": true,
+      "rls_forced": true,
+      "has_tenant_id_column": true
+    },
+    {
+      "table_name": "candidate_embeddings",
+      "rls_enabled": true,
+      "rls_forced": true,
+      "has_tenant_id_column": true
+    },
+    {
+      "table_name": "candidate_match_results",
+      "rls_enabled": true,
+      "rls_forced": true,
+      "has_tenant_id_column": true
+    },
+    {
+      "table_name": "candidate_merge_history",
+      "rls_enabled": true,
+      "rls_forced": true,
+      "has_tenant_id_column": true
+    },
+    {
+      "table_name": "candidate_notes",
+      "rls_enabled": true,
+      "rls_forced": true,
+      "has_tenant_id_column": true
+    },
+    {
+      "table_name": "candidates",
+      "rls_enabled": true,
+      "rls_forced": true,
+      "has_tenant_id_column": true
+    },
+    {
+      "table_name": "custom_field_definitions",
+      "rls_enabled": true,
+      "rls_forced": true,
+      "has_tenant_id_column": true
+    },
+    {
+      "table_name": "departments",
+      "rls_enabled": true,
+      "rls_forced": true,
+      "has_tenant_id_column": true
+    },
+    {
+      "table_name": "document_chunks",
+      "rls_enabled": true,
+      "rls_forced": true,
+      "has_tenant_id_column": true
+    },
+    {
+      "table_name": "external_integrations",
+      "rls_enabled": true,
+      "rls_forced": true,
+      "has_tenant_id_column": true
+    },
+    {
+      "table_name": "gdpr_consents",
+      "rls_enabled": true,
+      "rls_forced": true,
+      "has_tenant_id_column": true
+    },
+    {
+      "table_name": "idempotency_keys",
+      "rls_enabled": true,
+      "rls_forced": true,
+      "has_tenant_id_column": true
+    },
+    {
+      "table_name": "integration_connections",
+      "rls_enabled": true,
+      "rls_forced": true,
+      "has_tenant_id_column": true
+    },
+    {
+      "table_name": "integration_events",
+      "rls_enabled": true,
+      "rls_forced": true,
+      "has_tenant_id_column": true
+    },
+    {
+      "table_name": "integration_sync_logs",
+      "rls_enabled": true,
+      "rls_forced": true,
+      "has_tenant_id_column": true
+    },
+    {
+      "table_name": "interview_decisions",
+      "rls_enabled": true,
+      "rls_forced": true,
+      "has_tenant_id_column": true
+    },
+    {
+      "table_name": "interview_evaluation_scores",
+      "rls_enabled": true,
+      "rls_forced": true,
+      "has_tenant_id_column": true
+    },
+    {
+      "table_name": "interview_evaluations",
+      "rls_enabled": true,
+      "rls_forced": true,
+      "has_tenant_id_column": true
+    },
+    {
+      "table_name": "interview_kit_versions",
+      "rls_enabled": true,
+      "rls_forced": true,
+      "has_tenant_id_column": true
+    },
+    {
+      "table_name": "interview_kits",
+      "rls_enabled": true,
+      "rls_forced": true,
+      "has_tenant_id_column": true
+    },
+    {
+      "table_name": "interview_participants",
+      "rls_enabled": true,
+      "rls_forced": true,
+      "has_tenant_id_column": true
+    },
+    {
+      "table_name": "interview_questions",
+      "rls_enabled": true,
+      "rls_forced": true,
+      "has_tenant_id_column": true
+    },
+    {
+      "table_name": "interview_rounds",
+      "rls_enabled": true,
+      "rls_forced": true,
+      "has_tenant_id_column": true
+    },
+    {
+      "table_name": "interviewer_availability",
+      "rls_enabled": true,
+      "rls_forced": true,
+      "has_tenant_id_column": true
+    },
+    {
+      "table_name": "interviews",
+      "rls_enabled": true,
+      "rls_forced": true,
+      "has_tenant_id_column": true
+    },
+    {
+      "table_name": "invoices",
+      "rls_enabled": true,
+      "rls_forced": true,
+      "has_tenant_id_column": true
+    },
+    {
+      "table_name": "job_approvals",
+      "rls_enabled": true,
+      "rls_forced": true,
+      "has_tenant_id_column": true
+    },
+    {
+      "table_name": "job_screening_questions",
+      "rls_enabled": true,
+      "rls_forced": true,
+      "has_tenant_id_column": true
+    },
+    {
+      "table_name": "job_stages",
+      "rls_enabled": true,
+      "rls_forced": true,
+      "has_tenant_id_column": true
+    },
+    {
+      "table_name": "jobs",
+      "rls_enabled": true,
+      "rls_forced": true,
+      "has_tenant_id_column": true
+    },
+    {
+      "table_name": "locations",
+      "rls_enabled": true,
+      "rls_forced": true,
+      "has_tenant_id_column": true
+    },
+    {
+      "table_name": "memberships",
+      "rls_enabled": true,
+      "rls_forced": true,
+      "has_tenant_id_column": true
+    },
+    {
+      "table_name": "offer_approval_steps",
+      "rls_enabled": true,
+      "rls_forced": true,
+      "has_tenant_id_column": true
+    },
+    {
+      "table_name": "offer_approvals",
+      "rls_enabled": true,
+      "rls_forced": true,
+      "has_tenant_id_column": true
+    },
+    {
+      "table_name": "offer_documents",
+      "rls_enabled": true,
+      "rls_forced": true,
+      "has_tenant_id_column": true
+    },
+    {
+      "table_name": "offer_negotiations",
+      "rls_enabled": true,
+      "rls_forced": true,
+      "has_tenant_id_column": true
+    },
+    {
+      "table_name": "offer_signatures",
+      "rls_enabled": true,
+      "rls_forced": true,
+      "has_tenant_id_column": true
+    },
+    {
+      "table_name": "offer_templates",
+      "rls_enabled": true,
+      "rls_forced": true,
+      "has_tenant_id_column": true
+    },
+    {
+      "table_name": "offer_versions",
+      "rls_enabled": true,
+      "rls_forced": true,
+      "has_tenant_id_column": true
+    },
+    {
+      "table_name": "offers",
+      "rls_enabled": true,
+      "rls_forced": true,
+      "has_tenant_id_column": true
+    },
+    {
+      "table_name": "onboarding_processes",
+      "rls_enabled": true,
+      "rls_forced": true,
+      "has_tenant_id_column": true
+    },
+    {
+      "table_name": "onboarding_tasks",
+      "rls_enabled": true,
+      "rls_forced": true,
+      "has_tenant_id_column": true
+    },
+    {
+      "table_name": "onboarding_templates",
+      "rls_enabled": true,
+      "rls_forced": true,
+      "has_tenant_id_column": true
+    },
+    {
+      "table_name": "outbox_events",
+      "rls_enabled": true,
+      "rls_forced": true,
+      "has_tenant_id_column": true
+    },
+    {
+      "table_name": "processed_events",
+      "rls_enabled": true,
+      "rls_forced": true,
+      "has_tenant_id_column": true
+    },
+    {
+      "table_name": "recruiter_saved_searches",
+      "rls_enabled": true,
+      "rls_forced": true,
+      "has_tenant_id_column": true
+    },
+    {
+      "table_name": "resume_extractions",
+      "rls_enabled": true,
+      "rls_forced": true,
+      "has_tenant_id_column": true
+    },
+    {
+      "table_name": "scim_tokens",
+      "rls_enabled": true,
+      "rls_forced": true,
+      "has_tenant_id_column": true
+    },
+    {
+      "table_name": "sessions",
+      "rls_enabled": true,
+      "rls_forced": true,
+      "has_tenant_id_column": true
+    },
+    {
+      "table_name": "sso_providers",
+      "rls_enabled": true,
+      "rls_forced": true,
+      "has_tenant_id_column": true
+    },
+    {
+      "table_name": "subscription_plans",
+      "rls_enabled": false,
+      "rls_forced": false,
+      "has_tenant_id_column": false
+    },
+    {
+      "table_name": "subscriptions",
+      "rls_enabled": true,
+      "rls_forced": true,
+      "has_tenant_id_column": true
+    },
+    {
+      "table_name": "tenant_domains",
+      "rls_enabled": true,
+      "rls_forced": true,
+      "has_tenant_id_column": true
+    },
+    {
+      "table_name": "tenant_provisioning_logs",
+      "rls_enabled": true,
+      "rls_forced": true,
+      "has_tenant_id_column": true
+    },
+    {
+      "table_name": "tenants",
+      "rls_enabled": false,
+      "rls_forced": false,
+      "has_tenant_id_column": false
+    },
+    {
+      "table_name": "usage_records",
+      "rls_enabled": true,
+      "rls_forced": true,
+      "has_tenant_id_column": true
+    },
+    {
+      "table_name": "users",
+      "rls_enabled": false,
+      "rls_forced": false,
+      "has_tenant_id_column": false
+    },
+    {
+      "table_name": "webhook_deliveries",
+      "rls_enabled": true,
+      "rls_forced": true,
+      "has_tenant_id_column": true
+    },
+    {
+      "table_name": "webhook_endpoints",
+      "rls_enabled": true,
+      "rls_forced": true,
+      "has_tenant_id_column": true
+    }
+  ],
+  "policies": [
+    {
+      "schemaname": "public",
+      "tablename": "ai_conversations",
+      "policyname": "ai_conversations_isolation_policy",
+      "roles": "{hiravo}",
+      "cmd": "ALL",
+      "qual": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+      "with_check": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "ai_messages",
+      "policyname": "ai_messages_isolation_policy",
+      "roles": "{hiravo}",
+      "cmd": "ALL",
+      "qual": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+      "with_check": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "ai_model_configs",
+      "policyname": "ai_model_configs_isolation_policy",
+      "roles": "{hiravo}",
+      "cmd": "ALL",
+      "qual": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+      "with_check": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "ai_usage_logs",
+      "policyname": "ai_usage_logs_isolation_policy",
+      "roles": "{hiravo}",
+      "cmd": "ALL",
+      "qual": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+      "with_check": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "api_clients",
+      "policyname": "api_clients_isolation_policy",
+      "roles": "{hiravo}",
+      "cmd": "ALL",
+      "qual": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+      "with_check": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "api_keys",
+      "policyname": "api_keys_isolation_policy",
+      "roles": "{hiravo}",
+      "cmd": "ALL",
+      "qual": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+      "with_check": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "applications",
+      "policyname": "applications_isolation_policy",
+      "roles": "{hiravo}",
+      "cmd": "ALL",
+      "qual": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+      "with_check": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "attachments",
+      "policyname": "attachments_isolation_policy",
+      "roles": "{hiravo}",
+      "cmd": "ALL",
+      "qual": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+      "with_check": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "audit_logs",
+      "policyname": "audit_logs_insert_policy",
+      "roles": "{hiravo}",
+      "cmd": "INSERT",
+      "qual": null,
+      "with_check": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "audit_logs",
+      "policyname": "audit_logs_select_policy",
+      "roles": "{hiravo}",
+      "cmd": "SELECT",
+      "qual": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+      "with_check": null
+    },
+    {
+      "schemaname": "public",
+      "tablename": "bulk_operations",
+      "policyname": "bulk_operations_isolation_policy",
+      "roles": "{hiravo}",
+      "cmd": "ALL",
+      "qual": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+      "with_check": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "candidate_activity",
+      "policyname": "candidate_activity_isolation_policy",
+      "roles": "{hiravo}",
+      "cmd": "ALL",
+      "qual": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+      "with_check": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "candidate_duplicate_matches",
+      "policyname": "candidate_duplicate_matches_isolation_policy",
+      "roles": "{hiravo}",
+      "cmd": "ALL",
+      "qual": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+      "with_check": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "candidate_embeddings",
+      "policyname": "candidate_embeddings_isolation_policy",
+      "roles": "{hiravo}",
+      "cmd": "ALL",
+      "qual": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+      "with_check": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "candidate_match_results",
+      "policyname": "candidate_match_results_isolation_policy",
+      "roles": "{hiravo}",
+      "cmd": "ALL",
+      "qual": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+      "with_check": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "candidate_merge_history",
+      "policyname": "candidate_merge_history_isolation_policy",
+      "roles": "{hiravo}",
+      "cmd": "ALL",
+      "qual": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+      "with_check": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "candidate_notes",
+      "policyname": "candidate_notes_isolation_policy",
+      "roles": "{hiravo}",
+      "cmd": "ALL",
+      "qual": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+      "with_check": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "candidates",
+      "policyname": "candidates_isolation_policy",
+      "roles": "{hiravo}",
+      "cmd": "ALL",
+      "qual": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+      "with_check": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "custom_field_definitions",
+      "policyname": "custom_field_definitions_isolation_policy",
+      "roles": "{hiravo}",
+      "cmd": "ALL",
+      "qual": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+      "with_check": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "departments",
+      "policyname": "departments_isolation_policy",
+      "roles": "{hiravo}",
+      "cmd": "ALL",
+      "qual": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+      "with_check": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "document_chunks",
+      "policyname": "document_chunks_isolation_policy",
+      "roles": "{hiravo}",
+      "cmd": "ALL",
+      "qual": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+      "with_check": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "external_integrations",
+      "policyname": "external_integrations_isolation_policy",
+      "roles": "{hiravo}",
+      "cmd": "ALL",
+      "qual": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+      "with_check": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "gdpr_consents",
+      "policyname": "gdpr_consents_isolation_policy",
+      "roles": "{hiravo}",
+      "cmd": "ALL",
+      "qual": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+      "with_check": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "idempotency_keys",
+      "policyname": "idempotency_keys_isolation_policy",
+      "roles": "{hiravo}",
+      "cmd": "ALL",
+      "qual": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+      "with_check": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "integration_connections",
+      "policyname": "integration_connections_isolation_policy",
+      "roles": "{hiravo}",
+      "cmd": "ALL",
+      "qual": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+      "with_check": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "integration_events",
+      "policyname": "integration_events_isolation_policy",
+      "roles": "{hiravo}",
+      "cmd": "ALL",
+      "qual": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+      "with_check": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "integration_sync_logs",
+      "policyname": "integration_sync_logs_isolation_policy",
+      "roles": "{hiravo}",
+      "cmd": "ALL",
+      "qual": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+      "with_check": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "interview_decisions",
+      "policyname": "interview_decisions_isolation_policy",
+      "roles": "{hiravo}",
+      "cmd": "ALL",
+      "qual": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+      "with_check": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "interview_evaluation_scores",
+      "policyname": "interview_evaluation_scores_isolation_policy",
+      "roles": "{hiravo}",
+      "cmd": "ALL",
+      "qual": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+      "with_check": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "interview_evaluations",
+      "policyname": "interview_evaluations_isolation_policy",
+      "roles": "{hiravo}",
+      "cmd": "ALL",
+      "qual": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+      "with_check": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "interview_kit_versions",
+      "policyname": "interview_kit_versions_isolation_policy",
+      "roles": "{hiravo}",
+      "cmd": "ALL",
+      "qual": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+      "with_check": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "interview_kits",
+      "policyname": "interview_kits_isolation_policy",
+      "roles": "{hiravo}",
+      "cmd": "ALL",
+      "qual": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+      "with_check": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "interview_participants",
+      "policyname": "interview_participants_isolation_policy",
+      "roles": "{hiravo}",
+      "cmd": "ALL",
+      "qual": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+      "with_check": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "interview_questions",
+      "policyname": "interview_questions_isolation_policy",
+      "roles": "{hiravo}",
+      "cmd": "ALL",
+      "qual": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+      "with_check": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "interview_rounds",
+      "policyname": "interview_rounds_isolation_policy",
+      "roles": "{hiravo}",
+      "cmd": "ALL",
+      "qual": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+      "with_check": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "interviewer_availability",
+      "policyname": "interviewer_availability_isolation_policy",
+      "roles": "{hiravo}",
+      "cmd": "ALL",
+      "qual": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+      "with_check": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "interviews",
+      "policyname": "interviews_isolation_policy",
+      "roles": "{hiravo}",
+      "cmd": "ALL",
+      "qual": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+      "with_check": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "invoices",
+      "policyname": "invoices_isolation_policy",
+      "roles": "{hiravo}",
+      "cmd": "ALL",
+      "qual": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+      "with_check": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "job_approvals",
+      "policyname": "job_approvals_isolation_policy",
+      "roles": "{hiravo}",
+      "cmd": "ALL",
+      "qual": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+      "with_check": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "job_screening_questions",
+      "policyname": "job_screening_questions_isolation_policy",
+      "roles": "{hiravo}",
+      "cmd": "ALL",
+      "qual": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+      "with_check": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "job_stages",
+      "policyname": "job_stages_isolation_policy",
+      "roles": "{hiravo}",
+      "cmd": "ALL",
+      "qual": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+      "with_check": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "jobs",
+      "policyname": "jobs_isolation_policy",
+      "roles": "{hiravo}",
+      "cmd": "ALL",
+      "qual": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+      "with_check": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "locations",
+      "policyname": "locations_isolation_policy",
+      "roles": "{hiravo}",
+      "cmd": "ALL",
+      "qual": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+      "with_check": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "memberships",
+      "policyname": "memberships_isolation_policy",
+      "roles": "{hiravo}",
+      "cmd": "ALL",
+      "qual": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+      "with_check": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "offer_approval_steps",
+      "policyname": "offer_approval_steps_isolation_policy",
+      "roles": "{hiravo}",
+      "cmd": "ALL",
+      "qual": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+      "with_check": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "offer_approvals",
+      "policyname": "offer_approvals_isolation_policy",
+      "roles": "{hiravo}",
+      "cmd": "ALL",
+      "qual": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+      "with_check": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "offer_documents",
+      "policyname": "offer_documents_isolation_policy",
+      "roles": "{hiravo}",
+      "cmd": "ALL",
+      "qual": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+      "with_check": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "offer_negotiations",
+      "policyname": "offer_negotiations_isolation_policy",
+      "roles": "{hiravo}",
+      "cmd": "ALL",
+      "qual": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+      "with_check": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "offer_signatures",
+      "policyname": "offer_signatures_isolation_policy",
+      "roles": "{hiravo}",
+      "cmd": "ALL",
+      "qual": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+      "with_check": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "offer_templates",
+      "policyname": "offer_templates_isolation_policy",
+      "roles": "{hiravo}",
+      "cmd": "ALL",
+      "qual": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+      "with_check": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "offer_versions",
+      "policyname": "offer_versions_isolation_policy",
+      "roles": "{hiravo}",
+      "cmd": "ALL",
+      "qual": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+      "with_check": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "offers",
+      "policyname": "offers_isolation_policy",
+      "roles": "{hiravo}",
+      "cmd": "ALL",
+      "qual": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+      "with_check": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "onboarding_processes",
+      "policyname": "onboarding_processes_isolation_policy",
+      "roles": "{hiravo}",
+      "cmd": "ALL",
+      "qual": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+      "with_check": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "onboarding_tasks",
+      "policyname": "onboarding_tasks_isolation_policy",
+      "roles": "{hiravo}",
+      "cmd": "ALL",
+      "qual": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+      "with_check": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "onboarding_templates",
+      "policyname": "onboarding_templates_isolation_policy",
+      "roles": "{hiravo}",
+      "cmd": "ALL",
+      "qual": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+      "with_check": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "outbox_events",
+      "policyname": "outbox_events_isolation_policy",
+      "roles": "{hiravo}",
+      "cmd": "ALL",
+      "qual": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+      "with_check": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "processed_events",
+      "policyname": "processed_events_isolation_policy",
+      "roles": "{hiravo}",
+      "cmd": "ALL",
+      "qual": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+      "with_check": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "recruiter_saved_searches",
+      "policyname": "recruiter_saved_searches_isolation_policy",
+      "roles": "{hiravo}",
+      "cmd": "ALL",
+      "qual": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+      "with_check": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "resume_extractions",
+      "policyname": "resume_extractions_isolation_policy",
+      "roles": "{hiravo}",
+      "cmd": "ALL",
+      "qual": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+      "with_check": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "scim_tokens",
+      "policyname": "scim_tokens_isolation_policy",
+      "roles": "{hiravo}",
+      "cmd": "ALL",
+      "qual": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+      "with_check": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "sessions",
+      "policyname": "sessions_isolation_policy",
+      "roles": "{hiravo}",
+      "cmd": "ALL",
+      "qual": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+      "with_check": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "sso_providers",
+      "policyname": "sso_providers_isolation_policy",
+      "roles": "{hiravo}",
+      "cmd": "ALL",
+      "qual": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+      "with_check": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "subscriptions",
+      "policyname": "subscriptions_isolation_policy",
+      "roles": "{hiravo}",
+      "cmd": "ALL",
+      "qual": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+      "with_check": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "tenant_domains",
+      "policyname": "tenant_domains_isolation_policy",
+      "roles": "{hiravo}",
+      "cmd": "ALL",
+      "qual": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+      "with_check": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "tenant_provisioning_logs",
+      "policyname": "tenant_provisioning_logs_isolation_policy",
+      "roles": "{hiravo}",
+      "cmd": "ALL",
+      "qual": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+      "with_check": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "usage_records",
+      "policyname": "usage_records_isolation_policy",
+      "roles": "{hiravo}",
+      "cmd": "ALL",
+      "qual": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+      "with_check": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "webhook_deliveries",
+      "policyname": "webhook_deliveries_isolation_policy",
+      "roles": "{hiravo}",
+      "cmd": "ALL",
+      "qual": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+      "with_check": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+    },
+    {
+      "schemaname": "public",
+      "tablename": "webhook_endpoints",
+      "policyname": "webhook_endpoints_isolation_policy",
+      "roles": "{hiravo}",
+      "cmd": "ALL",
+      "qual": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+      "with_check": "((current_setting('app.is_super_admin'::text, true) = 'true'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+    }
+  ],
+  "attackSimulations": {
+    "missingTenantContext": {
+      "selectCount": 0,
+      "passed": true
+    },
+    "nonexistentTenantContext": {
+      "selectCount": 0,
+      "passed": true
+    },
+    "crossTenantSelect": {
+      "selectCount": 0,
+      "passed": true
+    },
+    "crossTenantInsert": {
+      "blocked": true,
+      "error": "new row violates row-level security policy for table \"jobs\"",
+      "passed": true
+    },
+    "crossTenantUpdate": {
+      "affectedRows": 0,
+      "passed": true
+    },
+    "crossTenantDelete": {
+      "affectedRows": 0,
+      "passed": true
+    }
+  },
+  "verdict": "PASS"
+}

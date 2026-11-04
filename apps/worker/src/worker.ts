@@ -11,8 +11,15 @@ import {
 import { eq, and } from 'drizzle-orm';
 import crypto from 'node:crypto';
 import * as dotenv from 'dotenv';
+import * as fs from 'node:fs';
 
-dotenv.config({ path: '../../.env' });
+const envPaths = ['.env', '../../.env', '../.env'];
+for (const p of envPaths) {
+  if (fs.existsSync(p)) {
+    dotenv.config({ path: p });
+    break;
+  }
+}
 
 const logger = createLogger('hiravo-worker');
 

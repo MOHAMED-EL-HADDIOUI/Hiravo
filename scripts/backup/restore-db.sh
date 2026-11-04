@@ -44,6 +44,19 @@ fi
 
 echo "✅ Database restored successfully into ${TARGET_DB}."
 
+echo "Re-applying runtime role permissions to ${TARGET_DB}..."
+SQL_GRANTS="GRANT ALL ON ALL TABLES IN SCHEMA public TO hiravo; GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO hiravo; GRANT ALL ON SCHEMA public TO hiravo;"
+if command -v psql >/dev/null 2>&1; then
+  PGPASSWORD="${POSTGRES_PASSWORD:-CHANGE-ME-owner-password}" psql \
+    -h "${POSTGRES_HOST:-localhost}" \
+    -p "${POSTGRES_PORT:-5432}" \
+    -U "${POSTGRES_USER:-hiravo_owner}" \
+    -d "${TARGET_DB}" \
+    -c "$SQL_GRANTS"
+elif docker ps --format '{{.Names}}' | grep -q 'hiravo-postgres'; then
+  docker exec -i hiravo-postgres psql -U "${POSTGRES_USER:-hiravo_owner}" -d "${TARGET_DB}" -c "$SQL_GRANTS"
+fi
+
 # 3. Post-Restoration RLS & Security Verification
 echo "Verifying Row Level Security policies on target database..."
 SQL="SELECT relname, relrowsecurity, relforcerowsecurity FROM pg_class WHERE relname IN ('candidates', 'jobs', 'applications', 'subscriptions');"

@@ -166,6 +166,43 @@ describe('Phases 7 & 8 Integration Tests: Enterprise Integrations & SaaS Commerc
       expect(res.text).toContain(`saml/${acmeId}/acs`);
     });
 
+    it('4b. Configures SAML 2.0 Provider and authenticates via SAML ACS POST assertion flow', async () => {
+      // 1. Configure SAML SSO Provider for Acme
+      await request(app.getHttpServer())
+        .post('/api/v1/integrations/sso')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          name: 'Acme Okta SAML IdP',
+          providerType: 'saml',
+          samlEntityId: 'http://www.okta.com/exk123acme',
+          samlSsoUrl: 'https://acme.okta.com/app/hiravo/sso/saml',
+          allowedDomains: ['acme.com'],
+          isActive: true,
+        });
+
+      // 2. Build signed-like SAML 2.0 XML assertion
+      const mockAssertionXml = `<?xml version="1.0"?>
+<saml2p:Response xmlns:saml2p="urn:oasis:names:tc:SAML:2.0:protocol" Version="2.0">
+  <saml2:Assertion xmlns:saml2="urn:oasis:names:tc:SAML:2.0:assertion">
+    <saml2:Subject>
+      <saml2:NameID Format="urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress">saml.engineer@acme.com</saml2:NameID>
+    </saml2:Subject>
+  </saml2:Assertion>
+</saml2p:Response>`;
+
+      const base64Saml = Buffer.from(mockAssertionXml).toString('base64');
+
+      // 3. Post to SAML ACS endpoint
+      const acsRes = await request(app.getHttpServer())
+        .post(`/api/v1/sso/saml/${acmeId}/acs`)
+        .send({ SAMLResponse: base64Saml });
+
+      expect(acsRes.status).toBe(200);
+      expect(acsRes.body.tokens.accessToken).toBeDefined();
+      expect(acsRes.body.user.email).toBe('saml.engineer@acme.com');
+      expect(acsRes.body.user.tenantId).toBe(acmeId);
+    });
+
     it('5. Generates SCIM 2.0 Bearer token for tenant', async () => {
       const res = await request(app.getHttpServer())
         .post('/api/v1/integrations/scim/tokens')

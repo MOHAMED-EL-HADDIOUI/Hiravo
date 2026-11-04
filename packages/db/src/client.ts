@@ -3,8 +3,15 @@ import pg from 'pg';
 import { sql } from 'drizzle-orm';
 import * as schema from './schema/index.js';
 import * as dotenv from 'dotenv';
+import * as fs from 'node:fs';
 
-dotenv.config({ path: '../../.env' });
+const envPaths = ['.env', '../../.env', '../.env'];
+for (const p of envPaths) {
+  if (fs.existsSync(p)) {
+    dotenv.config({ path: p });
+    break;
+  }
+}
 
 const { Pool } = pg;
 
