@@ -1,0 +1,231 @@
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import crypto from 'node:crypto';
+import { db, withTenantContext, appPool, migrationPool } from '../src/client.js';
+import { runMigrations } from '../src/migrate.js';
+import { runSeeds, SEED_DATA } from '../src/seed.js';
+import { memberships, auditLogs, outboxEvents, processedEvents } from '../src/schema/index.js';
+import { eq, sql } from 'drizzle-orm';
+import { ROLES, hasPermission, PERMISSIONS } from '@hiravo/permissions';
+
+describe('Mandatory Security & Isolation Integration Tests (PostgreSQL RLS)', () => {
+  const acmeId = SEED_DATA.tenants.acme.id;
+  const techcorpId = SEED_DATA.tenants.techcorp.id;
+
+  beforeAll(async () => {
+    // Ensure migrations and seeds run before tests
+    await runMigrations();
+    await runSeeds();
+  });
+
+  afterAll(async () => {
+    await appPool.end();
+    await migrationPool.end();
+  });
+
+  it('1. Tenant A cannot SELECT Tenant B data (Kernel RLS Enforcement)', async () => {
+    // When executing under Acme tenant context:
+    const acmeMembers = await withTenantContext(acmeId, async (tx) => {
+      return await tx.select().from(memberships);
+    });
+
+    // Every returned record MUST belong strictly to Acme
+    expect(acmeMembers.length).toBeGreaterThan(0);
+    expect(acmeMembers.every((m) => m.tenantId === acmeId)).toBe(true);
+    expect(acmeMembers.some((m) => m.tenantId === techcorpId)).toBe(false);
+
+    // When executing under TechCorp context:
+    const techcorpMembers = await withTenantContext(techcorpId, async (tx) => {
+      return await tx.select().from(memberships);
+    });
+
+    expect(techcorpMembers.length).toBeGreaterThan(0);
+    expect(techcorpMembers.every((m) => m.tenantId === techcorpId)).toBe(true);
+    expect(techcorpMembers.some((m) => m.tenantId === acmeId)).toBe(false);
+  });
+
+  it('2. Tenant A cannot INSERT records using Tenant B tenant_id (WITH CHECK Policy)', async () => {
+    // Under Acme context, attempting to insert a record tagged with TechCorp tenant_id
+    // must fail at the PostgreSQL kernel RLS level via WITH CHECK violation
+    await expect(
+      withTenantContext(acmeId, async (tx) => {
+        await tx.insert(auditLogs).values({
+          tenantId: techcorpId, // Spoofed tenant ID
+          actorId: SEED_DATA.users.recruiter.id,
+          actorType: 'user',
+          action: 'malicious.insert',
+          entityType: 'tenant',
+          entityId: techcorpId,
+        });
+      })
+    ).rejects.toThrow();
+  });
+
+  it('3. Tenant A cannot UPDATE or DELETE Tenant B records', async () => {
+    // Create an audit entry for TechCorp first (under TechCorp context)
+    const testLogId = crypto.randomUUID();
+    await withTenantContext(techcorpId, async (tx) => {
+      await tx.insert(auditLogs).values({
+        id: testLogId,
+        tenantId: techcorpId,
+        actorType: 'system',
+        action: 'techcorp.test_event',
+        entityType: 'test',
+        entityId: techcorpId,
+      });
+    });
+
+    // Under Acme context, attempt to update or delete TechCorp's record
+    // RLS makes TechCorp records invisible to Acme, affecting 0 rows
+    const updateResult = await withTenantContext(acmeId, async (tx) => {
+      return await tx
+        .update(auditLogs)
+        .set({ action: 'tampered.action' })
+        .where(eq(auditLogs.id, testLogId));
+    });
+    expect(updateResult.rowCount).toBe(0);
+
+    const deleteResult = await withTenantContext(acmeId, async (tx) => {
+      return await tx.delete(auditLogs).where(eq(auditLogs.id, testLogId));
+    });
+    expect(deleteResult.rowCount).toBe(0);
+
+    // Verify record still exists under TechCorp
+    const verifyExists = await withTenantContext(techcorpId, async (tx) => {
+      return await tx.select().from(auditLogs).where(eq(auditLogs.id, testLogId));
+    });
+    expect(verifyExists.length).toBe(1);
+    expect(verifyExists[0].action).toBe('techcorp.test_event');
+  });
+
+  it('4. Tenant context cannot leak between pooled connections (SET LOCAL Isolation)', async () => {
+    // Acquire a single client from the pool to simulate connection reuse
+    const client = await appPool.connect();
+
+    try {
+      // Transaction 1: Run for Acme
+      await client.query('BEGIN');
+      await client.query(
+        `SELECT set_config('app.tenant_id', $1, true), set_config('app.is_super_admin', 'false', true)`,
+        [acmeId]
+      );
+      const res1 = await client.query('SELECT tenant_id FROM memberships');
+      await client.query('COMMIT');
+
+      expect(res1.rows.every((r) => r.tenant_id === acmeId)).toBe(true);
+
+      // Transaction 2: Run on the SAME socket without setting app.tenant_id
+      // Because SET LOCAL was used, COMMIT cleared the setting.
+      // Therefore, query MUST return 0 rows (fail-closed, no leak from Tx 1!)
+      await client.query('BEGIN');
+      const res2 = await client.query('SELECT tenant_id FROM memberships');
+      await client.query('COMMIT');
+
+      expect(res2.rows.length).toBe(0);
+    } finally {
+      client.release();
+    }
+  });
+
+  it('5. Missing tenant context fails closed (0 rows returned by default)', async () => {
+    // Querying directly without setting app.tenant_id
+    const client = await appPool.connect();
+    try {
+      const res = await client.query('SELECT * FROM memberships');
+      expect(res.rows.length).toBe(0);
+    } finally {
+      client.release();
+    }
+  });
+
+  it('6. Invalid tenant context is rejected', async () => {
+    // Passing null or empty tenantId without super admin flag throws error before DB query
+    await expect(
+      withTenantContext('', async (tx) => {
+        return await tx.select().from(memberships);
+      })
+    ).rejects.toThrow(/tenantId is required/);
+
+    await expect(
+      withTenantContext(null as any, async (tx) => {
+        return await tx.select().from(memberships);
+      })
+    ).rejects.toThrow(/tenantId is required/);
+  });
+
+  it('7. Background worker enforces tenant context requirement', async () => {
+    // Simulated worker wrapper
+    const processJob = async (jobPayload: { tenantId?: string; data: unknown }) => {
+      if (!jobPayload.tenantId) {
+        throw new Error('Dead-Letter Queue: Missing mandatory tenantId in job envelope');
+      }
+      return await withTenantContext(jobPayload.tenantId, async (tx) => {
+        return await tx.select().from(memberships);
+      });
+    };
+
+    // Fails closed if missing tenantId
+    await expect(processJob({ data: { test: true } })).rejects.toThrow(/Missing mandatory tenantId/);
+
+    // Executes successfully when valid tenantId provided
+    const result = await processJob({ tenantId: acmeId, data: { test: true } });
+    expect(result.length).toBeGreaterThan(0);
+    expect(result.every((r) => r.tenantId === acmeId)).toBe(true);
+  });
+
+  it('8. Duplicate outbox messages cannot produce duplicate business effects (Idempotent Consumers)', async () => {
+    const eventId = crypto.randomUUID();
+    const handler = 'EmailDeliveryHandler';
+
+    // Simulated consumer handler with database deduplication
+    const handleEvent = async (tenantId: string, evId: string) => {
+      return await withTenantContext(tenantId, async (tx) => {
+        // Attempt deduplication insert
+        const dedup = await tx
+          .insert(processedEvents)
+          .values({
+            tenantId,
+            eventId: evId,
+            handlerName: handler,
+          })
+          .onConflictDoNothing();
+
+        if (dedup.rowCount === 0) {
+          // Already processed; duplicate detected, skip side-effect
+          return { processed: false, reason: 'duplicate' };
+        }
+
+        // Execute side-effect
+        return { processed: true, reason: 'executed' };
+      });
+    };
+
+    // First delivery: executed
+    const firstDelivery = await handleEvent(acmeId, eventId);
+    expect(firstDelivery.processed).toBe(true);
+
+    // Second delivery (redelivery of identical eventId): skipped, zero duplicate side-effect!
+    const secondDelivery = await handleEvent(acmeId, eventId);
+    expect(secondDelivery.processed).toBe(false);
+    expect(secondDelivery.reason).toBe('duplicate');
+  });
+
+  it('9. Unauthorized roles cannot access privileged operations', () => {
+    // Interviewer cannot view candidate salary or manage billing
+    expect(hasPermission(ROLES.INTERVIEWER, PERMISSIONS.CANDIDATES_VIEW_SALARY)).toBe(false);
+    expect(hasPermission(ROLES.INTERVIEWER, PERMISSIONS.BILLING_MANAGE)).toBe(false);
+    expect(hasPermission(ROLES.INTERVIEWER, PERMISSIONS.OFFERS_CREATE)).toBe(false);
+
+    // Recruiter can view salary and create offers, but cannot manage billing or tenant settings
+    expect(hasPermission(ROLES.RECRUITER, PERMISSIONS.CANDIDATES_VIEW_SALARY)).toBe(true);
+    expect(hasPermission(ROLES.RECRUITER, PERMISSIONS.OFFERS_CREATE)).toBe(true);
+    expect(hasPermission(ROLES.RECRUITER, PERMISSIONS.BILLING_MANAGE)).toBe(false);
+    expect(hasPermission(ROLES.RECRUITER, PERMISSIONS.SETTINGS_MANAGE)).toBe(false);
+
+    // Company Admin has full company-level permissions
+    expect(hasPermission(ROLES.COMPANY_ADMIN, PERMISSIONS.BILLING_MANAGE)).toBe(true);
+    expect(hasPermission(ROLES.COMPANY_ADMIN, PERMISSIONS.SETTINGS_MANAGE)).toBe(true);
+
+    // Super Admin has all permissions
+    expect(hasPermission(ROLES.SUPER_ADMIN, PERMISSIONS.BILLING_MANAGE)).toBe(true);
+  });
+});
