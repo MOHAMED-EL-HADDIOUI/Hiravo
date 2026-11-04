@@ -573,6 +573,36 @@ export async function runSeeds() {
       [onboardingTemplateId, acmeId, SEED_DATA.onboarding.templateStandard.name, SEED_DATA.departments.engineering.id]
     );
 
+    // 27. Seed Subscription Plans Catalog (Global)
+    const starterPlanId = 'b1111111-1111-4111-8111-111111111111';
+    const proPlanId = 'b2222222-2222-4222-8222-222222222222';
+    const enterprisePlanId = 'b3333333-3333-4333-8333-333333333333';
+
+    await client.query(
+      `INSERT INTO subscription_plans (id, name, tier, description, currency, monthly_price_cents, annual_price_cents, trial_period_days, quotas)
+       VALUES 
+        ($1, 'Starter Plan', 'starter', 'Small recruiting teams launching recruitment operations', 'USD', 9900, 99000, 14, 
+         '{"maxActiveJobs": 5, "maxUsers": 5, "maxStorageBytes": 10737418240, "maxMonthlyAIOperations": 200, "maxMonthlyApplications": 500, "maxMonthlyResumeParses": 200, "hasCustomDomain": false, "hasSSO": false, "hasSCIM": false, "hasWebhooks": false, "hasDeveloperApi": false}'::jsonb),
+        ($2, 'Professional Plan', 'professional', 'Growing teams requiring candidate intelligence and AI workflows', 'USD', 24900, 249000, 14, 
+         '{"maxActiveJobs": 20, "maxUsers": 15, "maxStorageBytes": 53687091200, "maxMonthlyAIOperations": 1000, "maxMonthlyApplications": 2500, "maxMonthlyResumeParses": 1000, "hasCustomDomain": true, "hasSSO": false, "hasSCIM": false, "hasWebhooks": true, "hasDeveloperApi": true}'::jsonb),
+        ($3, 'Enterprise Plan', 'enterprise', 'Enterprise scale with custom identity, SSO, SCIM, and dedicated limits', 'USD', 79900, 799000, 30, 
+         '{"maxActiveJobs": 999, "maxUsers": 999, "maxStorageBytes": 536870912000, "maxMonthlyAIOperations": 10000, "maxMonthlyApplications": 50000, "maxMonthlyResumeParses": 10000, "hasCustomDomain": true, "hasSSO": true, "hasSCIM": true, "hasWebhooks": true, "hasDeveloperApi": true}'::jsonb)
+       ON CONFLICT (tier) DO UPDATE SET 
+         name = EXCLUDED.name,
+         monthly_price_cents = EXCLUDED.monthly_price_cents,
+         quotas = EXCLUDED.quotas`,
+      [starterPlanId, proPlanId, enterprisePlanId]
+    );
+
+    // 28. Seed Acme Subscription (Professional Plan Active)
+    const acmeSubscriptionId = 'b4444444-4444-4444-8444-444444444444';
+    await client.query(
+      `INSERT INTO subscriptions (id, tenant_id, plan_id, status, billing_interval, current_period_start, current_period_end)
+       VALUES ($1, $2, $3, 'active', 'month', NOW() - interval '5 days', NOW() + interval '25 days')
+       ON CONFLICT (id) DO NOTHING`,
+      [acmeSubscriptionId, acmeId, proPlanId]
+    );
+
     await client.query('COMMIT');
     console.log('✅ Hiravo seed data loaded successfully.');
   } catch (err) {

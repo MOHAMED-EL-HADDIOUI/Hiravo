@@ -31,6 +31,13 @@ import {
   documentChunks,
   candidateMatchResults,
   aiConversations,
+  ssoProviders,
+  apiClients,
+  webhookEndpoints,
+  integrationConnections,
+  subscriptions,
+  usageRecords,
+  invoices,
 } from '../src/schema/index.js';
 import { eq, sql } from 'drizzle-orm';
 import { ROLES, hasPermission, PERMISSIONS } from '@hiravo/permissions';
@@ -551,6 +558,123 @@ describe('Mandatory Security & Isolation Integration Tests (PostgreSQL RLS)', ()
           tenantId: techcorpId, // Spoofed
           userId: SEED_DATA.users.companyAdmin.id,
           title: 'Spoofed Cross-Tenant AI Chat',
+        });
+      })
+    ).rejects.toThrow();
+  });
+
+  it('17. Phase 7 RLS: SSO providers, API clients, Webhooks, and Integration connections are strictly tenant-isolated', async () => {
+    // Acme inserts an SSO provider, an API client, a Webhook endpoint, and an integration connection
+    await withTenantContext(acmeId, async (tx) => {
+      await tx.insert(ssoProviders).values({
+        tenantId: acmeId,
+        name: 'Acme Okta Workforce',
+        providerType: 'oidc',
+        issuer: 'https://acme.okta.com',
+      }).onConflictDoNothing();
+      await tx.insert(apiClients).values({
+        tenantId: acmeId,
+        name: 'Acme Internal HR App',
+        clientId: 'client_acme_123',
+        clientSecretHash: 'hash_secret_123',
+        scopes: ['jobs:read', 'candidates:read'],
+      }).onConflictDoNothing();
+      await tx.insert(webhookEndpoints).values({
+        tenantId: acmeId,
+        url: 'https://webhook.site/acme-events',
+        secret: 'whsec_acme_test_secret_1234567890',
+        subscribedEvents: ['candidate.created', 'job.created'],
+      }).onConflictDoNothing();
+      await tx.insert(integrationConnections).values({
+        tenantId: acmeId,
+        provider: 'google_calendar',
+        category: 'calendar',
+        credentialsEncrypted: 'enc_token_123',
+      }).onConflictDoNothing();
+    });
+
+    // Acme can read its own integrations & webhooks
+    const acmeWebhooks = await withTenantContext(acmeId, async (tx) => {
+      return await tx.select().from(webhookEndpoints);
+    });
+    expect(acmeWebhooks.length).toBeGreaterThan(0);
+    expect(acmeWebhooks.every((w) => w.tenantId === acmeId)).toBe(true);
+
+    // TechCorp CANNOT read Acme's webhooks or SSO configurations
+    const techWebhooks = await withTenantContext(techcorpId, async (tx) => {
+      return await tx.select().from(webhookEndpoints);
+    });
+    expect(techWebhooks.length).toBe(0);
+
+    const techSSO = await withTenantContext(techcorpId, async (tx) => {
+      return await tx.select().from(ssoProviders);
+    });
+    expect(techSSO.length).toBe(0);
+
+    // Cross-tenant spoof insert fails with RLS check violation
+    await expect(
+      withTenantContext(acmeId, async (tx) => {
+        await tx.insert(apiClients).values({
+          tenantId: techcorpId, // Spoofed
+          name: 'Spoofed TechCorp Client',
+          clientId: 'client_spoof_456',
+          clientSecretHash: 'hash_spoof',
+          scopes: ['jobs:read'],
+        });
+      })
+    ).rejects.toThrow();
+  });
+
+  it('18. Phase 8 RLS: Subscriptions, usage records, and invoices are strictly tenant-isolated', async () => {
+    // Acme inserts a usage record and an invoice
+    await withTenantContext(acmeId, async (tx) => {
+      await tx.insert(usageRecords).values({
+        tenantId: acmeId,
+        meterKey: 'ai_operations',
+        quantity: 42,
+        billingPeriod: '2026-11',
+        source: 'copilot',
+        idempotencyKey: 'rls-test-usage-1',
+      }).onConflictDoNothing();
+      await tx.insert(invoices).values({
+        tenantId: acmeId,
+        invoiceNumber: 'INV-ACME-RLS-001',
+        amountDueCents: 24900,
+        amountPaidCents: 24900,
+        status: 'paid',
+        billingPeriodStart: new Date(),
+        billingPeriodEnd: new Date(Date.now() + 30 * 86400000),
+      }).onConflictDoNothing();
+    });
+
+    // Acme can read its own invoices
+    const acmeInvoices = await withTenantContext(acmeId, async (tx) => {
+      return await tx.select().from(invoices);
+    });
+    expect(acmeInvoices.length).toBeGreaterThan(0);
+    expect(acmeInvoices.every((i) => i.tenantId === acmeId)).toBe(true);
+
+    // TechCorp CANNOT read Acme's invoices or usage records
+    const techInvoices = await withTenantContext(techcorpId, async (tx) => {
+      return await tx.select().from(invoices);
+    });
+    expect(techInvoices.length).toBe(0);
+
+    const techUsage = await withTenantContext(techcorpId, async (tx) => {
+      return await tx.select().from(usageRecords);
+    });
+    expect(techUsage.length).toBe(0);
+
+    // Cross-tenant spoof insert fails with RLS check violation
+    await expect(
+      withTenantContext(acmeId, async (tx) => {
+        await tx.insert(invoices).values({
+          tenantId: techcorpId, // Spoofed
+          invoiceNumber: 'INV-SPOOF-001',
+          amountDueCents: 1000,
+          status: 'paid',
+          billingPeriodStart: new Date(),
+          billingPeriodEnd: new Date(),
         });
       })
     ).rejects.toThrow();

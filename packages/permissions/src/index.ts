@@ -63,6 +63,16 @@ export const PERMISSIONS = {
   // Analytics & Integrations
   ANALYTICS_READ: 'analytics:read',
   INTEGRATIONS_MANAGE: 'integrations:manage',
+  WEBHOOKS_MANAGE: 'webhooks:manage',
+  DEVELOPER_MANAGE: 'developer:manage',
+  SSO_MANAGE: 'sso:manage',
+  SCIM_MANAGE: 'scim:manage',
+
+  // Phase 8: SaaS Subscriptions & Commercialization
+  SUBSCRIPTIONS_READ: 'subscriptions:read',
+  SUBSCRIPTIONS_MANAGE: 'subscriptions:manage',
+  USAGE_READ: 'usage:read',
+  SUPERADMIN_MANAGE: 'superadmin:manage',
 
   // Phase 6: AI Recruitment Intelligence & Recruiter Copilot
   AI_USE: 'ai:use',
@@ -117,6 +127,13 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     PERMISSIONS.ONBOARDING_MANAGE,
     PERMISSIONS.ANALYTICS_READ,
     PERMISSIONS.INTEGRATIONS_MANAGE,
+    PERMISSIONS.WEBHOOKS_MANAGE,
+    PERMISSIONS.DEVELOPER_MANAGE,
+    PERMISSIONS.SSO_MANAGE,
+    PERMISSIONS.SCIM_MANAGE,
+    PERMISSIONS.SUBSCRIPTIONS_READ,
+    PERMISSIONS.SUBSCRIPTIONS_MANAGE,
+    PERMISSIONS.USAGE_READ,
     PERMISSIONS.AI_USE,
     PERMISSIONS.AI_ADMIN,
   ],

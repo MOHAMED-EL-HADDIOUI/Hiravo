@@ -957,6 +957,211 @@ export async function runMigrations() {
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       );
       CREATE INDEX IF NOT EXISTS recruiter_saved_searches_tenant_user_idx ON recruiter_saved_searches(tenant_id, user_id);
+
+      -- Phase 7: Enterprise Integrations Tables
+      CREATE TABLE IF NOT EXISTS sso_providers (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+        name VARCHAR(100) NOT NULL,
+        provider_type VARCHAR(16) NOT NULL,
+        issuer TEXT,
+        client_id VARCHAR(255),
+        client_secret_encrypted TEXT,
+        authorization_endpoint TEXT,
+        token_endpoint TEXT,
+        jwks_uri TEXT,
+        saml_entity_id VARCHAR(255),
+        saml_sso_url TEXT,
+        saml_certificate TEXT,
+        enforce_mfa BOOLEAN NOT NULL DEFAULT false,
+        allowed_domains JSONB NOT NULL DEFAULT '[]'::jsonb,
+        is_active BOOLEAN NOT NULL DEFAULT true,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      CREATE INDEX IF NOT EXISTS sso_providers_tenant_idx ON sso_providers(tenant_id);
+
+      CREATE TABLE IF NOT EXISTS scim_tokens (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+        name VARCHAR(100) NOT NULL,
+        token_hash VARCHAR(128) NOT NULL UNIQUE,
+        expires_at TIMESTAMPTZ,
+        last_used_at TIMESTAMPTZ,
+        is_active BOOLEAN NOT NULL DEFAULT true,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      CREATE INDEX IF NOT EXISTS scim_tokens_tenant_idx ON scim_tokens(tenant_id);
+
+      CREATE TABLE IF NOT EXISTS api_clients (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+        name VARCHAR(100) NOT NULL,
+        description TEXT,
+        client_id VARCHAR(64) NOT NULL UNIQUE,
+        client_secret_hash VARCHAR(128) NOT NULL,
+        redirect_uris JSONB NOT NULL DEFAULT '[]'::jsonb,
+        scopes JSONB NOT NULL DEFAULT '[]'::jsonb,
+        is_confidential BOOLEAN NOT NULL DEFAULT true,
+        is_active BOOLEAN NOT NULL DEFAULT true,
+        created_by UUID REFERENCES users(id) ON DELETE SET NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      CREATE INDEX IF NOT EXISTS api_clients_tenant_idx ON api_clients(tenant_id);
+
+      CREATE TABLE IF NOT EXISTS api_keys (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+        client_id UUID REFERENCES api_clients(id) ON DELETE CASCADE,
+        name VARCHAR(100) NOT NULL,
+        key_prefix VARCHAR(16) NOT NULL,
+        key_hash VARCHAR(128) NOT NULL UNIQUE,
+        scopes JSONB NOT NULL DEFAULT '[]'::jsonb,
+        expires_at TIMESTAMPTZ,
+        last_used_at TIMESTAMPTZ,
+        is_active BOOLEAN NOT NULL DEFAULT true,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      CREATE INDEX IF NOT EXISTS api_keys_tenant_idx ON api_keys(tenant_id);
+
+      CREATE TABLE IF NOT EXISTS webhook_endpoints (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+        url TEXT NOT NULL,
+        description TEXT,
+        secret VARCHAR(128) NOT NULL,
+        subscribed_events JSONB NOT NULL DEFAULT '[]'::jsonb,
+        is_active BOOLEAN NOT NULL DEFAULT true,
+        consecutive_failures INTEGER NOT NULL DEFAULT 0,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      CREATE INDEX IF NOT EXISTS webhook_endpoints_tenant_idx ON webhook_endpoints(tenant_id);
+
+      CREATE TABLE IF NOT EXISTS webhook_deliveries (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+        endpoint_id UUID NOT NULL REFERENCES webhook_endpoints(id) ON DELETE CASCADE,
+        event_id UUID NOT NULL,
+        event_type VARCHAR(64) NOT NULL,
+        payload JSONB NOT NULL,
+        status VARCHAR(32) NOT NULL DEFAULT 'success',
+        http_status_code INTEGER,
+        response_body TEXT,
+        attempt_number INTEGER NOT NULL DEFAULT 1,
+        next_retry_at TIMESTAMPTZ,
+        delivered_at TIMESTAMPTZ,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      CREATE INDEX IF NOT EXISTS webhook_deliveries_tenant_idx ON webhook_deliveries(tenant_id);
+      CREATE INDEX IF NOT EXISTS webhook_deliveries_endpoint_idx ON webhook_deliveries(endpoint_id);
+      CREATE INDEX IF NOT EXISTS webhook_deliveries_event_idx ON webhook_deliveries(event_id);
+
+      CREATE TABLE IF NOT EXISTS integration_connections (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+        provider VARCHAR(64) NOT NULL,
+        category VARCHAR(32) NOT NULL,
+        status VARCHAR(32) NOT NULL DEFAULT 'connected',
+        credentials_encrypted TEXT NOT NULL,
+        metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
+        last_sync_at TIMESTAMPTZ,
+        last_error TEXT,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        CONSTRAINT uq_integration_conn_tenant_provider UNIQUE(tenant_id, provider)
+      );
+      CREATE INDEX IF NOT EXISTS integration_conn_tenant_idx ON integration_connections(tenant_id);
+
+      CREATE TABLE IF NOT EXISTS integration_sync_logs (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+        connection_id UUID NOT NULL REFERENCES integration_connections(id) ON DELETE CASCADE,
+        sync_type VARCHAR(64) NOT NULL,
+        status VARCHAR(32) NOT NULL DEFAULT 'success',
+        records_processed INTEGER NOT NULL DEFAULT 0,
+        error_details TEXT,
+        started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        completed_at TIMESTAMPTZ
+      );
+      CREATE INDEX IF NOT EXISTS integration_sync_tenant_idx ON integration_sync_logs(tenant_id);
+      CREATE INDEX IF NOT EXISTS integration_sync_conn_idx ON integration_sync_logs(connection_id);
+
+      -- Phase 8: SaaS Commercialization & Subscription Billing Tables
+      CREATE TABLE IF NOT EXISTS subscription_plans (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        name VARCHAR(100) NOT NULL,
+        tier VARCHAR(32) NOT NULL UNIQUE,
+        description TEXT,
+        currency VARCHAR(3) NOT NULL DEFAULT 'USD',
+        monthly_price_cents INTEGER NOT NULL DEFAULT 0,
+        annual_price_cents INTEGER NOT NULL DEFAULT 0,
+        trial_period_days INTEGER NOT NULL DEFAULT 14,
+        quotas JSONB NOT NULL,
+        is_active BOOLEAN NOT NULL DEFAULT true,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+
+      CREATE TABLE IF NOT EXISTS subscriptions (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+        plan_id UUID NOT NULL REFERENCES subscription_plans(id),
+        status VARCHAR(32) NOT NULL DEFAULT 'trialing',
+        billing_interval VARCHAR(16) NOT NULL DEFAULT 'month',
+        current_period_start TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        current_period_end TIMESTAMPTZ NOT NULL,
+        cancel_at_period_end BOOLEAN NOT NULL DEFAULT false,
+        trial_end TIMESTAMPTZ,
+        stripe_customer_id VARCHAR(128),
+        stripe_subscription_id VARCHAR(128),
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      CREATE INDEX IF NOT EXISTS subscriptions_tenant_idx ON subscriptions(tenant_id);
+      CREATE INDEX IF NOT EXISTS subscriptions_status_idx ON subscriptions(status);
+
+      CREATE TABLE IF NOT EXISTS usage_records (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+        meter_key VARCHAR(64) NOT NULL,
+        quantity INTEGER NOT NULL DEFAULT 1,
+        billing_period VARCHAR(16) NOT NULL,
+        source VARCHAR(64) NOT NULL DEFAULT 'api',
+        idempotency_key VARCHAR(128),
+        metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
+        recorded_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        CONSTRAINT uq_usage_records_tenant_idempotency UNIQUE(tenant_id, idempotency_key)
+      );
+      CREATE INDEX IF NOT EXISTS usage_records_tenant_period_idx ON usage_records(tenant_id, billing_period);
+      CREATE INDEX IF NOT EXISTS usage_records_meter_idx ON usage_records(tenant_id, meter_key);
+
+      CREATE TABLE IF NOT EXISTS invoices (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+        subscription_id UUID REFERENCES subscriptions(id) ON DELETE SET NULL,
+        invoice_number VARCHAR(64) NOT NULL UNIQUE,
+        amount_due_cents INTEGER NOT NULL,
+        amount_paid_cents INTEGER NOT NULL DEFAULT 0,
+        currency VARCHAR(3) NOT NULL DEFAULT 'USD',
+        status VARCHAR(32) NOT NULL DEFAULT 'draft',
+        billing_period_start TIMESTAMPTZ NOT NULL,
+        billing_period_end TIMESTAMPTZ NOT NULL,
+        pdf_url TEXT,
+        paid_at TIMESTAMPTZ,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      CREATE INDEX IF NOT EXISTS invoices_tenant_idx ON invoices(tenant_id);
+
+      CREATE TABLE IF NOT EXISTS tenant_provisioning_logs (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        tenant_id UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+        status VARCHAR(32) NOT NULL,
+        step VARCHAR(64) NOT NULL,
+        error_message TEXT,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      CREATE INDEX IF NOT EXISTS provisioning_logs_tenant_idx ON tenant_provisioning_logs(tenant_id);
     `);
 
     // 2. Row-Level Security Enable & Force on all tenant-owned tables
@@ -1021,6 +1226,20 @@ export async function runMigrations() {
       'ai_messages',
       'ai_usage_logs',
       'recruiter_saved_searches',
+      // Phase 7 tables
+      'sso_providers',
+      'scim_tokens',
+      'api_clients',
+      'api_keys',
+      'webhook_endpoints',
+      'webhook_deliveries',
+      'integration_connections',
+      'integration_sync_logs',
+      // Phase 8 tables
+      'subscriptions',
+      'usage_records',
+      'invoices',
+      'tenant_provisioning_logs',
     ];
 
     for (const table of rlsTables) {
@@ -1100,6 +1319,20 @@ export async function runMigrations() {
       'ai_messages',
       'ai_usage_logs',
       'recruiter_saved_searches',
+      // Phase 7 tables
+      'sso_providers',
+      'scim_tokens',
+      'api_clients',
+      'api_keys',
+      'webhook_endpoints',
+      'webhook_deliveries',
+      'integration_connections',
+      'integration_sync_logs',
+      // Phase 8 tables
+      'subscriptions',
+      'usage_records',
+      'invoices',
+      'tenant_provisioning_logs',
     ];
 
     for (const table of standardTables) {

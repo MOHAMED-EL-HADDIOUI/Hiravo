@@ -1,0 +1,36 @@
+# Multi-stage production build for Hiravo BullMQ Background Worker
+FROM node:22-alpine AS builder
+
+WORKDIR /app
+
+RUN apk add --no-cache libc6-compat python3 make g++
+
+COPY package*.json turbo.json ./
+COPY packages/ ./packages/
+COPY apps/worker/ ./apps/worker/
+
+RUN npm ci --ignore-scripts
+RUN npm run build --workspace=@hiravo/permissions
+RUN npm run build --workspace=@hiravo/logger
+RUN npm run build --workspace=@hiravo/contracts
+RUN npm run build --workspace=@hiravo/db
+RUN npm run build --workspace=@hiravo/worker
+
+FROM node:22-alpine AS runner
+WORKDIR /app
+
+ENV NODE_ENV=production
+
+# Security: Run as unprivileged non-root user
+RUN addgroup --system --gid 1001 nodejs && \
+    adduser --system --uid 1001 workeruser
+
+COPY --from=builder /app/package*.json ./
+COPY --from=builder /app/node_modules ./node_modules
+COPY --from=builder /app/packages ./packages
+COPY --from=builder /app/apps/worker/dist ./apps/worker/dist
+COPY --from=builder /app/apps/worker/package.json ./apps/worker/package.json
+
+USER workeruser
+
+CMD ["node", "apps/worker/dist/worker.js"]

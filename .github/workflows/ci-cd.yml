@@ -1,0 +1,124 @@
+name: Hiravo Enterprise CI/CD Pipeline
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+  packages: write
+  security-events: write
+
+jobs:
+  typecheck_and_lint:
+    name: Monorepo Typecheck & Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Typecheck All Packages
+        run: npm run typecheck
+
+  test_and_verify:
+    name: Full Regression Test Suite & RLS Verification
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: hiravo_owner
+          POSTGRES_PASSWORD: hiravo_password
+          POSTGRES_DB: hiravo_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Run Database Migrations & Seeds
+        env:
+          DATABASE_URL: postgres://hiravo_owner:hiravo_password@localhost:5432/hiravo_test
+        run: |
+          npm run db:migrate --workspace=@hiravo/db
+          npm run db:seed --workspace=@hiravo/db
+
+      - name: Execute Full Vitest Test Suite (Phases 1 - 9)
+        env:
+          DATABASE_URL: postgres://hiravo_owner:hiravo_password@localhost:5432/hiravo_test
+          REDIS_HOST: localhost
+          REDIS_PORT: 6379
+        run: npx vitest run
+
+  security_scan:
+    name: Security Vulnerability & Secret Audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run Trivy Security Scan
+        uses: aquasecurity/trivy-action@master
+        with:
+          scan-type: 'fs'
+          ignore-unfixed: true
+          severity: 'CRITICAL,HIGH'
+
+  build_and_deploy:
+    name: Production Build & Staging Rollout
+    needs: [typecheck_and_lint, test_and_verify, security_scan]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Build All Monorepo Artifacts
+        run: npm run build
+
+      - name: Build Production Docker Containers
+        run: |
+          docker build -t hiravo-api:latest -f docker/Dockerfile.api .
+          docker build -t hiravo-worker:latest -f docker/Dockerfile.worker .
