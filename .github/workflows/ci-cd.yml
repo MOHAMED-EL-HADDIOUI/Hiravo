@@ -40,8 +40,8 @@ jobs:
         image: pgvector/pgvector:pg17
         env:
           POSTGRES_USER: hiravo_owner
-          POSTGRES_PASSWORD: hiravo_password
-          POSTGRES_DB: hiravo_test
+          POSTGRES_PASSWORD: CHANGE-ME-owner-password
+          POSTGRES_DB: hiravo
         ports:
           - 5432:5432
         options: >-
@@ -72,18 +72,26 @@ jobs:
       - name: Install Dependencies
         run: npm ci
 
+      - name: Initialize Database Roles and Extensions
+        env:
+          DATABASE_MIGRATION_URL: postgres://hiravo_owner:CHANGE-ME-owner-password@localhost:5432/hiravo
+        run: node scripts/setup-ci-db.js
+
       - name: Run Database Migrations & Seeds
         env:
-          DATABASE_URL: postgres://hiravo_owner:hiravo_password@localhost:5432/hiravo_test
+          DATABASE_URL: postgres://hiravo:CHANGE-ME-app-password@localhost:5432/hiravo
+          DATABASE_MIGRATION_URL: postgres://hiravo_owner:CHANGE-ME-owner-password@localhost:5432/hiravo
         run: |
           npm run db:migrate --workspace=@hiravo/db
           npm run db:seed --workspace=@hiravo/db
 
       - name: Execute Full Vitest Test Suite (Phases 1 - 9)
         env:
-          DATABASE_URL: postgres://hiravo_owner:hiravo_password@localhost:5432/hiravo_test
+          DATABASE_URL: postgres://hiravo:CHANGE-ME-app-password@localhost:5432/hiravo
+          DATABASE_MIGRATION_URL: postgres://hiravo_owner:CHANGE-ME-owner-password@localhost:5432/hiravo
           REDIS_HOST: localhost
           REDIS_PORT: 6379
+          REDIS_URL: redis://localhost:6379
         run: npx vitest run
 
   security_scan:

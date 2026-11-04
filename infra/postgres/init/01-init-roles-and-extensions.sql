@@ -33,7 +33,11 @@ END
 $$;
 
 -- 3. Grants for Application Runtime Role
-GRANT CONNECT ON DATABASE hiravo TO hiravo;
+DO $$
+BEGIN
+    EXECUTE format('GRANT CONNECT ON DATABASE %I TO hiravo', current_database());
+END
+$$;
 GRANT USAGE, CREATE ON SCHEMA public TO hiravo;
 
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO hiravo;
